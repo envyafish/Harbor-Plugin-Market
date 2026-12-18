@@ -1,16 +1,18 @@
 {
   "id": "tmdb",
   "name": "TMDB",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "entry": "index.js",
   "author": "oreki",
-  "description": "把 TMDB 的电影和剧集浏览成媒体库：分类、搜索、翻页、海报和分季分集。需要 API Key。只有资料，没有播放地址。",
+  "description": "把 TMDB 的电影和剧集浏览成媒体库：分类、搜索、翻页、海报和分季分集。需要 API Key。卡片和详情可以提交 MoviePilot 订阅。没有播放地址。",
   "httpAllow": ["api.themoviedb.org", "image.tmdb.org"],
   "permissions": [
     "links.open",
     "http.get",
+    "http.post",
     "ui.sidebar",
     "ui.page",
+    "ui.detail",
     "ui.cardMenu",
     "ui.settings"
   ]
