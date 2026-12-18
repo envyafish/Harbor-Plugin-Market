@@ -1,0 +1,700 @@
+const API = "https://api.themoviedb.org/3";
+const PAGE_SIZE = 20;
+const HOME_EACH = 8;
+
+const GROUPS = [
+  {
+    id: "movie",
+    label: "电影",
+    filters: [
+      { id: "movie-hot", label: "热门", section: "榜单" },
+      { id: "movie-top", label: "高分", section: "榜单" },
+      { id: "movie-now", label: "上映中", section: "榜单" },
+      { id: "movie-soon", label: "即将上映", section: "榜单" },
+    ],
+  },
+  {
+    id: "tv",
+    label: "剧集",
+    filters: [
+      { id: "tv-hot", label: "热门", section: "榜单" },
+      { id: "tv-top", label: "高分", section: "榜单" },
+      { id: "tv-air", label: "播出中", section: "榜单" },
+      { id: "tv-today", label: "今日", section: "榜单" },
+    ],
+  },
+];
+
+const SORTS = [
+  { id: "popular", label: "热度" },
+  { id: "rating", label: "评分" },
+  { id: "date", label: "日期" },
+];
+
+const LISTS = {
+  "movie-hot": ["/movie/popular", "movie"],
+  "movie-top": ["/movie/top_rated", "movie"],
+  "movie-now": ["/movie/now_playing", "movie"],
+  "movie-soon": ["/movie/upcoming", "movie"],
+  "tv-hot": ["/tv/popular", "tv"],
+  "tv-top": ["/tv/top_rated", "tv"],
+  "tv-air": ["/tv/on_the_air", "tv"],
+  "tv-today": ["/tv/airing_today", "tv"],
+};
+
+let apiKey = "";
+let language = "zh-CN";
+let filterId = "movie-hot";
+let groupId = "movie";
+let query = "";
+let sortId = "popular";
+let sortOrder = "desc";
+let page = 1;
+let total = 0;
+let totalPages = 0;
+let rows = [];
+let status = "loading";
+let errorText = "";
+let errorAction = "";
+let requestGen = 0;
+let configReady = null;
+
+function clip(value, max) {
+  return String(value || "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, max);
+}
+
+function listKind() {
+  return groupId === "tv" ? "tv" : "movie";
+}
+
+function imageUrl(path, size) {
+  return typeof path === "string" && path.startsWith("/")
+    ? "https://image.tmdb.org/t/p/" + size + path
+    : "";
+}
+
+function yearOf(date) {
+  const year = Number(String(date || "").slice(0, 4));
+  return year >= 1888 && year <= 2100 ? year : 0;
+}
+
+function ratingOf(value) {
+  const rating = Number(value);
+  if (!Number.isFinite(rating) || rating <= 0) return "";
+  return (Math.round(rating * 10) / 10).toFixed(1);
+}
+
+function runtimeOf(minutes) {
+  const value = Number(minutes);
+  if (!Number.isFinite(value) || value <= 0) return "";
+  return Math.round(value) + "分钟";
+}
+
+function namesOf(items, key, max) {
+  const names = [];
+  for (const item of Array.isArray(items) ? items : []) {
+    const name = clip(item && item[key], 24);
+    if (!name || names.includes(name)) continue;
+    names.push(name);
+    if (names.length === max) break;
+  }
+  return names;
+}
+
+async function ensureConfig() {
+  if (!configReady) {
+    configReady = harbor.call("storageGet").then((saved) => {
+      const stored = saved && typeof saved === "object" ? saved : {};
+      apiKey = typeof stored.key === "string" ? stored.key.trim() : "";
+      language = stored.language === "en-US" ? "en-US" : "zh-CN";
+    });
+  }
+  await configReady;
+}
+
+function publishSettings() {
+  harbor.setSettings({
+    description: "在 TMDB 账号设置里复制 API Key，或 API Read Access Token。电影和剧集按媒体库浏览，可以搜索、翻页、看分季分集。标成在看的剧，最近两周播出过新集时，侧栏会显示条数。这里没有播放地址。",
+    notice: apiKey ? "" : "还没有 API Key",
+    fields: [
+      {
+        id: "key",
+        type: "text",
+        label: "API Key",
+        placeholder: "API Key 或 Access Token",
+        value: apiKey,
+        description: "只保存在这台电脑上",
+      },
+      {
+        id: "language",
+        type: "select",
+        label: "语言",
+        value: language,
+        options: [
+          { id: "zh-CN", label: "简体中文" },
+          { id: "en-US", label: "English" },
+        ],
+      },
+    ],
+  });
+}
+
+function requestAuth(url) {
+  const token = apiKey.split(".");
+  if (token.length === 3 && apiKey.length > 40) {
+    return { url: url.toString(), headers: { Authorization: "Bearer " + apiKey } };
+  }
+  url.searchParams.set("api_key", apiKey);
+  return { url: url.toString(), headers: {} };
+}
+
+async function getJson(path, params) {
+  const url = new URL(API + path);
+  url.searchParams.set("language", language);
+  for (const [name, value] of Object.entries(params || {})) {
+    if (value != null && value !== "") url.searchParams.set(name, String(value));
+  }
+  const auth = requestAuth(url);
+  const response = await harbor.call("httpGet", {
+    url: auth.url,
+    headers: auth.headers,
+    includeHeaders: true,
+  });
+  if (response.status === 401) throw new Error("API Key 无效");
+  if (!response || response.status < 200 || response.status >= 300) {
+    throw new Error("TMDB 没有返回数据");
+  }
+  return JSON.parse(response.body);
+}
+
+const LANGUAGE_BADGE = {
+  zh: "国语",
+  en: "英语",
+  ja: "日语",
+  ko: "韩语",
+  fr: "法语",
+  de: "德语",
+  es: "西语",
+  th: "泰语",
+  hi: "印地语",
+};
+
+function badgesOf(item, media) {
+  const badges = [media === "movie" ? "电影" : "剧集"];
+  const code = String((item && item.original_language) || "").slice(0, 2).toLowerCase();
+  const language = LANGUAGE_BADGE[code] || (code ? code.toUpperCase() : "");
+  if (language && !badges.includes(language)) badges.push(language);
+  return badges;
+}
+
+function cardFrom(item, kind) {
+  const media = kind === "tv" || kind === "movie" ? kind : item && item.media_type;
+  if (media !== "movie" && media !== "tv") return null;
+  const rawId = Number(item && item.id);
+  if (!Number.isInteger(rawId) || rawId <= 0) return null;
+  const title = clip(media === "movie" ? item.title : item.name, 80);
+  if (!title) return null;
+  const overview = clip(item.overview, 80);
+  const date = media === "movie" ? item.release_date : item.first_air_date;
+  return {
+    id: (media === "movie" ? "m" : "t") + rawId,
+    title,
+    subtitle: overview && overview !== title ? overview : "",
+    poster: imageUrl(item.poster_path, "w500"),
+    backdrop: imageUrl(item.backdrop_path, "w780"),
+    open: "plugin",
+    rating: ratingOf(item.vote_average),
+    year: yearOf(date),
+    badge: badgesOf(item, media),
+    playable: false,
+  };
+}
+
+function pageUrl(kind, id) {
+  return "https://www.themoviedb.org/" + (kind === "tv" ? "tv/" : "movie/") + id;
+}
+
+function publish() {
+  harbor.setLibrary({
+    groups: GROUPS,
+    activeFilterId: LISTS[filterId] ? filterId : "movie-hot",
+    items: rows,
+    status,
+    error: errorText,
+    ...(errorAction ? { action: errorAction } : {}),
+    searchable: true,
+    query,
+    sorts: SORTS,
+    activeSortId: sortId,
+    sortOrder,
+    views: ["poster", "thumb", "list"],
+    page,
+    pageSize: PAGE_SIZE,
+    total,
+    hasMore: page < totalPages,
+  });
+}
+
+function showError(message, openSettings) {
+  rows = [];
+  total = 0;
+  totalPages = 0;
+  status = "error";
+  errorText = clip(message, 200) || "没有取到 TMDB";
+  errorAction = openSettings ? "settings" : "";
+  publish();
+}
+
+function sortField(kind) {
+  if (sortId === "rating") return "vote_average";
+  if (sortId === "date") return kind === "tv" ? "first_air_date" : "primary_release_date";
+  return "popularity";
+}
+
+function dateShift(days) {
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return date.getFullYear() + "-" + month + "-" + day;
+}
+
+function usesCuratedList() {
+  if (query.trim() || sortOrder !== "desc") return false;
+  return sortId === "popular";
+}
+
+function discoverParams(kind) {
+  const params = {
+    sort_by: sortField(kind) + "." + sortOrder,
+    page,
+    include_adult: false,
+  };
+  if (sortId === "rating") params["vote_count.gte"] = kind === "tv" ? 50 : 100;
+  if (filterId === "movie-top" || filterId === "tv-top") params["vote_count.gte"] = kind === "tv" ? 50 : 200;
+  if (filterId === "movie-now") {
+    params["primary_release_date.gte"] = dateShift(-45);
+    params["primary_release_date.lte"] = dateShift(7);
+  }
+  if (filterId === "movie-soon") {
+    params["primary_release_date.gte"] = dateShift(1);
+    params["primary_release_date.lte"] = dateShift(180);
+  }
+  if (filterId === "tv-air") params.with_status = "0";
+  if (filterId === "tv-today") {
+    params["air_date.gte"] = dateShift(0);
+    params["air_date.lte"] = dateShift(0);
+  }
+  return params;
+}
+
+function sortValue(item, kind) {
+  if (sortId === "rating") return Number(item.vote_average) || 0;
+  if (sortId === "date") return Date.parse(kind === "tv" ? item.first_air_date : item.release_date) || 0;
+  return Number(item.popularity) || 0;
+}
+
+async function loadList() {
+  const gen = ++requestGen;
+  await ensureConfig();
+  if (gen !== requestGen) return;
+  if (!apiKey) {
+    showError("先填写 TMDB API Key", true);
+    return;
+  }
+  rows = [];
+  total = 0;
+  totalPages = 0;
+  status = "loading";
+  errorText = "";
+  errorAction = "";
+  publish();
+  try {
+    const keyword = query.trim();
+    const kind = listKind();
+    const listed = LISTS[filterId] || LISTS["movie-hot"];
+    const data = keyword
+      ? await getJson(kind === "tv" ? "/search/tv" : "/search/movie", {
+          query: keyword,
+          page,
+          include_adult: false,
+        })
+      : usesCuratedList()
+        ? await getJson(listed[0], { page, include_adult: false })
+        : await getJson(kind === "tv" ? "/discover/tv" : "/discover/movie", discoverParams(kind));
+    if (gen !== requestGen) return;
+    const results = data && Array.isArray(data.results) ? data.results : [];
+    if (keyword) {
+      const factor = sortOrder === "asc" ? 1 : -1;
+      results.sort((a, b) => (sortValue(a, kind) - sortValue(b, kind)) * factor);
+    }
+    rows = results.flatMap((item) => {
+      const card = cardFrom(item, keyword ? kind : listed[1]);
+      return card ? [card] : [];
+    });
+    const pages = Number(data && data.total_pages);
+    const count = Number(data && data.total_results);
+    totalPages = Number.isFinite(pages) && pages > 0 ? Math.min(500, Math.floor(pages)) : 0;
+    total = Number.isFinite(count) && count > 0 ? Math.floor(count) : rows.length;
+    if (page > totalPages && totalPages > 0) page = totalPages;
+    status = "ready";
+    errorText = "";
+    errorAction = "";
+  } catch (error) {
+    if (gen !== requestGen) return;
+    const invalid = error instanceof Error && error.message === "API Key 无效";
+    showError(error instanceof Error && error.message ? error.message : "没有取到 TMDB", invalid);
+    return;
+  }
+  if (gen === requestGen) publish();
+}
+
+async function publishHome() {
+  await ensureConfig();
+  if (!apiKey) return;
+  try {
+    const [movies, shows] = await Promise.all([
+      getJson("/movie/popular", { page: 1 }),
+      getJson("/tv/popular", { page: 1 }),
+    ]);
+    const items = []
+      .concat((movies.results || []).slice(0, HOME_EACH).map((item) => cardFrom(item, "movie")))
+      .concat((shows.results || []).slice(0, HOME_EACH).map((item) => cardFrom(item, "tv")))
+      .filter(Boolean);
+    harbor.setHome({ title: "TMDB 热门", items });
+  } catch {
+    // 首页这一行失败时保留上一次的内容。
+  }
+}
+
+async function publishCalendar() {
+  await ensureConfig();
+  if (!apiKey) {
+    harbor.setCalendar([]);
+    return;
+  }
+  try {
+    const data = await getJson("/tv/on_the_air", { page: 1 });
+    const shows = (data.results || []).slice(0, 8);
+    const details = await Promise.all(
+      shows.map((show) => getJson("/tv/" + show.id).catch(() => null)),
+    );
+    const items = [];
+    for (let index = 0; index < shows.length; index += 1) {
+      const next = details[index] && details[index].next_episode_to_air;
+      const title = clip(shows[index].name, 80);
+      const when = next && /^\d{4}-\d{2}-\d{2}/.test(String(next.air_date || "")) ? String(next.air_date).slice(0, 10) : "";
+      if (!title || !when) continue;
+      const episode = Number(next.episode_number);
+      const label = Number.isInteger(episode) && episode > 0 ? "第" + episode + "集" : "下一集";
+      items.push({
+        id: "t" + shows[index].id,
+        title,
+        text: clip(label + (next.name ? " " + next.name : ""), 80),
+        when,
+      });
+    }
+    harbor.setCalendar(items);
+  } catch {
+    // 即将更新失败时保留上一次的名单。
+  }
+}
+
+function dateStamp(date) {
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return date.getFullYear() + "-" + month + "-" + day;
+}
+
+async function publishAlerts() {
+  await ensureConfig();
+  if (!apiKey) {
+    harbor.setAlerts([]);
+    return;
+  }
+  try {
+    const saved = await harbor.call("favorites");
+    const items = saved && Array.isArray(saved.items) ? saved.items : [];
+    const watching = items
+      .filter((item) => item && item.status === "watching" && /^t\d{1,12}$/.test(String(item.id || "")))
+      .slice(0, 8);
+    if (!watching.length) {
+      harbor.setAlerts([]);
+      return;
+    }
+    const details = await Promise.all(
+      watching.map((item) => getJson("/tv/" + String(item.id).slice(1)).catch(() => null)),
+    );
+    const today = new Date();
+    const todayStamp = dateStamp(today);
+    const earliestDate = new Date(today.getTime());
+    earliestDate.setDate(earliestDate.getDate() - 14);
+    const earliest = dateStamp(earliestDate);
+    const alerts = [];
+    for (let index = 0; index < watching.length; index += 1) {
+      const last = details[index] && details[index].last_episode_to_air;
+      const aired = last && /^\d{4}-\d{2}-\d{2}/.test(String(last.air_date || ""))
+        ? String(last.air_date).slice(0, 10)
+        : "";
+      if (!aired || aired > todayStamp || aired < earliest) continue;
+      const title = clip(watching[index].title || details[index].name, 80);
+      if (!title) continue;
+      const episode = Number(last.episode_number);
+      const season = Number(last.season_number);
+      const label = Number.isInteger(episode) && episode > 0
+        ? (Number.isInteger(season) && season > 0 ? "第" + season + "季第" + episode + "集" : "第" + episode + "集")
+        : "新集";
+      alerts.push({
+        id: String(watching[index].id),
+        title,
+        text: clip("更新至" + label, 80),
+      });
+    }
+    harbor.setAlerts(alerts);
+  } catch {
+    // 追更失败时保留上一次的提醒。
+  }
+}
+
+function personCredit(person, role) {
+  const name = clip(person && person.name, 80);
+  if (!name) return null;
+  return {
+    name,
+    role: clip(role, 80) || "演职员",
+    poster: imageUrl(person.profile_path, "w185"),
+  };
+}
+
+function creditsOf(credits, creators) {
+  const people = [];
+  const seen = new Set();
+  function push(person, role) {
+    const credit = personCredit(person, role);
+    if (!credit || seen.has(credit.name + "\0" + credit.role)) return;
+    seen.add(credit.name + "\0" + credit.role);
+    people.push(credit);
+  }
+  const crew = credits && Array.isArray(credits.crew) ? credits.crew : [];
+  for (const person of crew) {
+    if (person && person.job === "Director") push(person, "导演");
+  }
+  for (const person of Array.isArray(creators) ? creators : []) push(person, "主创");
+  const cast = credits && Array.isArray(credits.cast) ? credits.cast : [];
+  for (const person of cast) push(person, person.character || "演员");
+  return people.slice(0, 20);
+}
+
+function seasonLabel(season) {
+  const number = Number(season && season.season_number);
+  if (!Number.isInteger(number) || number < 0) return "";
+  return number === 0 ? "特别篇" : "第" + number + "季";
+}
+
+async function episodesOf(showId, seasons) {
+  const usable = (Array.isArray(seasons) ? seasons : [])
+    .filter((season) => Number(season && season.episode_count) > 0 && seasonLabel(season))
+    .sort((a, b) => Number(a.season_number) - Number(b.season_number));
+  if (!usable.length) return [];
+  const details = await Promise.all(
+    usable.map((season) =>
+      getJson("/tv/" + showId + "/season/" + season.season_number).catch(() => null),
+    ),
+  );
+  const episodes = [];
+  for (let index = 0; index < usable.length; index += 1) {
+    const label = seasonLabel(usable[index]);
+    const rows = details[index] && Array.isArray(details[index].episodes) ? details[index].episodes : [];
+    for (const episode of rows) {
+      const episodeNumber = Number(episode && episode.episode_number);
+      const seasonNumber = Number(usable[index].season_number);
+      if (!Number.isInteger(episodeNumber) || episodeNumber < 1) continue;
+      if (!Number.isInteger(seasonNumber) || seasonNumber < 0) continue;
+      episodes.push({
+        id: "t" + showId + "-s" + seasonNumber + "e" + episodeNumber,
+        title: clip(episode.name, 80),
+        overview: clip(episode.overview, 280),
+        poster: imageUrl(episode.still_path, "w300"),
+        index: episodeNumber,
+        season: label,
+        playable: false,
+      });
+    }
+  }
+  return episodes;
+}
+
+function detailFrom(kind, item, episodeList) {
+  const title = clip(kind === "tv" ? item.name : item.title, 120);
+  if (!title) throw new Error("TMDB 没有返回标题");
+  const original = clip(kind === "tv" ? item.original_name : item.original_title, 120);
+  const seasons = Number(item.number_of_seasons);
+  const episodeCount = Number(item.number_of_episodes);
+  const runtimes = Array.isArray(item.episode_run_time) ? item.episode_run_time : [];
+  return {
+    title,
+    originalTitle: original && original !== title ? original : "",
+    year: yearOf(kind === "tv" ? item.first_air_date : item.release_date),
+    overview: clip(item.overview, 2000),
+    poster: imageUrl(item.poster_path, "w500"),
+    rating: ratingOf(item.vote_average),
+    genres: namesOf(item.genres, "name", 8),
+    runtime: runtimeOf(kind === "tv" ? runtimes[0] : item.runtime),
+    episodes:
+      kind === "tv" && seasons > 1
+        ? seasons + "季"
+        : kind === "tv" && episodeCount > 0
+          ? episodeCount + "集"
+          : "",
+    episodeList: episodeList || [],
+    photos: (item.images && Array.isArray(item.images.backdrops) ? item.images.backdrops : [])
+      .slice(0, 24)
+      .flatMap((image) => {
+        const url = imageUrl(image && image.file_path, "w780");
+        return url ? [{ url, caption: "" }] : [];
+      }),
+    regions: namesOf(item.production_countries, "name", 6),
+    languages: namesOf(item.spoken_languages, "name", 6),
+    releaseDate: clip(kind === "tv" ? item.first_air_date : item.release_date, 40),
+    credits: creditsOf(item.credits, item.created_by),
+    url: pageUrl(kind, item.id),
+    playable: false,
+  };
+}
+
+harbor.handle("getDetail", async (args) => {
+  await ensureConfig();
+  if (!apiKey) throw new Error("先填写 TMDB API Key");
+  const id = args && args.id ? String(args.id) : "";
+  const movie = /^m(\d{1,12})$/.exec(id);
+  const show = /^t(\d{1,12})$/.exec(id);
+  if (!movie && !show) throw new Error("没有这条详情");
+  if (movie) {
+    const item = await getJson("/movie/" + movie[1], { append_to_response: "credits,images" });
+    return detailFrom("movie", item, []);
+  }
+  const item = await getJson("/tv/" + show[1], { append_to_response: "credits,images" });
+  const episodeList = await episodesOf(show[1], item.seasons);
+  return detailFrom("tv", item, episodeList);
+});
+
+harbor.handle("getPlayInfo", async () => {
+  throw new Error("TMDB 没有播放地址");
+});
+
+harbor.handle("search", async (payload) => {
+  await ensureConfig();
+  const keyword = payload && typeof payload.query === "string" ? payload.query.trim().slice(0, 80) : "";
+  if (!apiKey || keyword.length < 2) return { items: [] };
+  const data = await getJson("/search/multi", { query: keyword, page: 1, include_adult: false });
+  const items = [];
+  for (const item of data && Array.isArray(data.results) ? data.results : []) {
+    const card = cardFrom(item);
+    if (!card) continue;
+    items.push(card);
+    if (items.length === 16) break;
+  }
+  return { items };
+});
+
+harbor.register({
+  sidebar: { label: "TMDB", icon: "film" },
+  page: { title: "TMDB" },
+  settings: { title: "TMDB" },
+  search: { title: "TMDB" },
+  cardMenu: [{ id: "open", label: "在 TMDB 打开", scope: "plugin" }],
+});
+
+harbor.on("cardMenu", (payload) => {
+  const id = payload && payload.item ? String(payload.item.id || "") : "";
+  const movie = /^m(\d{1,12})$/.exec(id);
+  const show = /^t(\d{1,12})$/.exec(id);
+  if (!movie && !show) return;
+  void harbor.call("openUrl", { url: pageUrl(show ? "tv" : "movie", (movie || show)[1]) });
+});
+
+harbor.on("settings", async (payload) => {
+  const values = payload && payload.values ? payload.values : {};
+  const nextKey = typeof values.key === "string" ? values.key.trim() : "";
+  const nextLanguage = values.language === "en-US" ? "en-US" : "zh-CN";
+  if (nextKey === apiKey && nextLanguage === language) {
+    publishSettings();
+    return;
+  }
+  apiKey = nextKey;
+  language = nextLanguage;
+  await harbor.call("storageSet", { value: { key: apiKey, language } });
+  configReady = Promise.resolve();
+  publishSettings();
+  page = 1;
+  void loadList();
+  void publishHome();
+  void publishCalendar();
+  void publishAlerts();
+});
+
+harbor.on("filter", (payload) => {
+  const id = payload && typeof payload.id === "string" ? payload.id : "";
+  if (!LISTS[id]) return;
+  const nextGroup = payload && payload.groupId === "tv" ? "tv" : payload && payload.groupId === "movie" ? "movie" : id.startsWith("tv-") ? "tv" : "movie";
+  const nextQuery = payload && typeof payload.query === "string" ? payload.query.trim().slice(0, 80) : "";
+  const nextSort = payload && typeof payload.sortId === "string" && SORTS.some((item) => item.id === payload.sortId)
+    ? payload.sortId
+    : sortId;
+  const nextOrder = payload && payload.order === "asc" ? "asc" : "desc";
+  const nextPage = payload && typeof payload.page === "number"
+    ? Math.max(1, Math.min(500, Math.floor(payload.page)))
+    : 1;
+  if (
+    id === filterId &&
+    nextGroup === groupId &&
+    nextQuery === query &&
+    nextSort === sortId &&
+    nextOrder === sortOrder &&
+    nextPage === page &&
+    status !== "error"
+  ) return;
+  const sameSearch = Boolean(query.trim()) &&
+    nextQuery === query &&
+    nextPage === page &&
+    nextGroup === groupId &&
+    nextSort === sortId &&
+    nextOrder === sortOrder &&
+    status !== "error";
+  filterId = id;
+  groupId = nextGroup;
+  query = nextQuery;
+  sortId = nextSort;
+  sortOrder = nextOrder;
+  page = nextPage;
+  if (sameSearch) {
+    publish();
+    return;
+  }
+  void loadList();
+});
+
+harbor.on("show", (payload) => {
+  if (!payload || payload.slot !== "page") return;
+  void loadList();
+});
+
+harbor.on("home", () => {
+  void publishHome();
+  void publishCalendar();
+  void publishAlerts();
+});
+
+publishSettings();
+void (async () => {
+  await ensureConfig();
+  publishSettings();
+  if (!apiKey) showError("先填写 TMDB API Key", true);
+  else void loadList();
+  void publishHome();
+  void publishCalendar();
+  void publishAlerts();
+})();
