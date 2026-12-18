@@ -1,0 +1,17 @@
+{
+  "id": "happycapy-share.luolidao",
+  "name": "萝莉岛 · Happy Capy",
+  "version": "1.2.0",
+  "entry": "index.js",
+  "author": "shiningth",
+  "description": "连接 Happy Capy 的「萝莉岛」。内网优先，也可手动使用 HTTPS 反代。",
+  "httpAllow": [
+    "d3g2ewvpv7xtb3.cloudfront.net"
+  ],
+  "permissions": [
+    "ui.sidebar",
+    "ui.page",
+    "ui.settings",
+    "http.get"
+  ]
+}

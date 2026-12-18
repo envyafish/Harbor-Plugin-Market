@@ -16,6 +16,774 @@
       "author": "happycapy",
       "description": "连接 Happy Capy 的「红果短剧」。内网优先，也可手动使用 HTTPS 反代。列表可以翻页，详情可以下载。",
       "path": "plugins/happycapy-hongguo"
+    },
+    {
+      "id": "happycapy-share.source-51chigua",
+      "name": "51吃瓜 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「51吃瓜」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.source-51chigua"
+    },
+    {
+      "id": "happycapy-share.source-69ck",
+      "name": "黄色仓库 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「黄色仓库」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.source-69ck"
+    },
+    {
+      "id": "happycapy-share.adultav",
+      "name": "AdultAV · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「AdultAV」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.adultav"
+    },
+    {
+      "id": "happycapy-share.aiguodj",
+      "name": "爱果短剧 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「爱果短剧」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.aiguodj"
+    },
+    {
+      "id": "happycapy-share.aiheiliao",
+      "name": "爱黑料 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「爱黑料」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.aiheiliao"
+    },
+    {
+      "id": "happycapy-share.airav",
+      "name": "AirAV · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「AirAV」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.airav"
+    },
+    {
+      "id": "happycapy-share.av18",
+      "name": "18AV · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「18AV」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.av18"
+    },
+    {
+      "id": "happycapy-share.av591",
+      "name": "591AV · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「591AV」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.av591"
+    },
+    {
+      "id": "happycapy-share.avjb",
+      "name": "AVJB · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「AVJB」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.avjb"
+    },
+    {
+      "id": "happycapy-share.avplanet",
+      "name": "AV星球 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「AV星球」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.avplanet"
+    },
+    {
+      "id": "happycapy-share.badnews",
+      "name": "BadNews · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「BadNews」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.badnews"
+    },
+    {
+      "id": "happycapy-share.bainianzb",
+      "name": "百年直播 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「百年直播」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.bainianzb"
+    },
+    {
+      "id": "happycapy-share.bantangzb",
+      "name": "半糖直播 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「半糖直播」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.bantangzb"
+    },
+    {
+      "id": "happycapy-share.beeg",
+      "name": "Beeg · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「Beeg」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.beeg"
+    },
+    {
+      "id": "happycapy-share.bilibili",
+      "name": "哔哩哔哩 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「哔哩哔哩」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.bilibili"
+    },
+    {
+      "id": "happycapy-share.bl911",
+      "name": "911爆料 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「911爆料」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.bl911"
+    },
+    {
+      "id": "happycapy-share.blbl",
+      "name": "B里B里 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「B里B里」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.blbl"
+    },
+    {
+      "id": "happycapy-share.cg1024",
+      "name": "1024吃瓜 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「1024吃瓜」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.cg1024"
+    },
+    {
+      "id": "happycapy-share.cg57",
+      "name": "57吃瓜 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「57吃瓜」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.cg57"
+    },
+    {
+      "id": "happycapy-share.cg91",
+      "name": "91吃瓜 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「91吃瓜」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.cg91"
+    },
+    {
+      "id": "happycapy-share.cgqjt",
+      "name": "吃瓜全家桶 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「吃瓜全家桶」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.cgqjt"
+    },
+    {
+      "id": "happycapy-share.chaturbate",
+      "name": "Chaturbate直播 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「Chaturbate直播」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.chaturbate"
+    },
+    {
+      "id": "happycapy-share.chengguodj",
+      "name": "橙果短剧 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「橙果短剧」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.chengguodj"
+    },
+    {
+      "id": "happycapy-share.chiguawang",
+      "name": "吃瓜网 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「吃瓜网」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.chiguawang"
+    },
+    {
+      "id": "happycapy-share.dasai91",
+      "name": "91大赛 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「91大赛」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.dasai91"
+    },
+    {
+      "id": "happycapy-share.douyincg",
+      "name": "抖音吃瓜 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「抖音吃瓜」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.douyincg"
+    },
+    {
+      "id": "happycapy-share.dsd",
+      "name": "帝果 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「帝果」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.dsd"
+    },
+    {
+      "id": "happycapy-share.duanjuone",
+      "name": "短剧One · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「短剧One」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.duanjuone"
+    },
+    {
+      "id": "happycapy-share.eporner",
+      "name": "EP涩 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「EP涩」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.eporner"
+    },
+    {
+      "id": "happycapy-share.fengmaoav",
+      "name": "疯猫AV · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「疯猫AV」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.fengmaoav"
+    },
+    {
+      "id": "happycapy-share.fushengyy",
+      "name": "浮生影院 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「浮生影院」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.fushengyy"
+    },
+    {
+      "id": "happycapy-share.g98xx",
+      "name": "9G8XX · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「9G8XX」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.g98xx"
+    },
+    {
+      "id": "happycapy-share.gaokaomn",
+      "name": "高考模拟 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「高考模拟」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.gaokaomn"
+    },
+    {
+      "id": "happycapy-share.getav",
+      "name": "GetAV · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「GetAV」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.getav"
+    },
+    {
+      "id": "happycapy-share.haijiaosq",
+      "name": "海角社区 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「海角社区」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.haijiaosq"
+    },
+    {
+      "id": "happycapy-share.hanime1",
+      "name": "Hanime1 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「Hanime1」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.hanime1"
+    },
+    {
+      "id": "happycapy-share.hjd2048",
+      "name": "2048核基地 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「2048核基地」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.hjd2048"
+    },
+    {
+      "id": "happycapy-share.hlbdy",
+      "name": "黑料不打烊 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「黑料不打烊」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.hlbdy"
+    },
+    {
+      "id": "happycapy-share.hsex",
+      "name": "好色TV · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「好色TV」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.hsex"
+    },
+    {
+      "id": "happycapy-share.huaduys",
+      "name": "花都影视 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「花都影视」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.huaduys"
+    },
+    {
+      "id": "happycapy-share.huajieyy",
+      "name": "花街影院 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「花街影院」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.huajieyy"
+    },
+    {
+      "id": "happycapy-share.huangdou",
+      "name": "黄豆 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「黄豆」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.huangdou"
+    },
+    {
+      "id": "happycapy-share.huangguo",
+      "name": "黄果短剧 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「黄果短剧」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.huangguo"
+    },
+    {
+      "id": "happycapy-share.huangju",
+      "name": "剧果 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「剧果」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.huangju"
+    },
+    {
+      "id": "happycapy-share.ikanx",
+      "name": "iKanX · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「iKanX」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.ikanx"
+    },
+    {
+      "id": "happycapy-share.ipornbase",
+      "name": "iPornBase · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「iPornBase」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.ipornbase"
+    },
+    {
+      "id": "happycapy-share.ixxx",
+      "name": "iXXX · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「iXXX」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.ixxx"
+    },
+    {
+      "id": "happycapy-share.jable",
+      "name": "Jable · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「Jable」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.jable"
+    },
+    {
+      "id": "happycapy-share.jinguodj",
+      "name": "禁果短剧 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「禁果短剧」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.jinguodj"
+    },
+    {
+      "id": "happycapy-share.jinrikanliao",
+      "name": "今日看料 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「今日看料」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.jinrikanliao"
+    },
+    {
+      "id": "happycapy-share.jiuheyi",
+      "name": "九合一 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「九合一」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.jiuheyi"
+    },
+    {
+      "id": "happycapy-share.juhedj",
+      "name": "聚合短剧 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「聚合短剧」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.juhedj"
+    },
+    {
+      "id": "happycapy-share.kuaiganyjs",
+      "name": "快感研究所 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「快感研究所」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.kuaiganyjs"
+    },
+    {
+      "id": "happycapy-share.lissav",
+      "name": "LissAV · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「LissAV」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.lissav"
+    },
+    {
+      "id": "happycapy-share.lissav-domestic",
+      "name": "LissAV国产区 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「LissAV国产区」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.lissav-domestic"
+    },
+    {
+      "id": "happycapy-share.luolidao",
+      "name": "萝莉岛 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「萝莉岛」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.luolidao"
+    },
+    {
+      "id": "happycapy-share.luolishe",
+      "name": "萝莉社 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「萝莉社」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.luolishe"
+    },
+    {
+      "id": "happycapy-share.lvguodj",
+      "name": "绿果短剧 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「绿果短剧」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.lvguodj"
+    },
+    {
+      "id": "happycapy-share.madoushe",
+      "name": "麻豆社 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「麻豆社」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.madoushe"
+    },
+    {
+      "id": "happycapy-share.mifanshe",
+      "name": "觅番社动漫 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「觅番社动漫」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.mifanshe"
+    },
+    {
+      "id": "happycapy-share.missav",
+      "name": "MissAV · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「MissAV」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.missav"
+    },
+    {
+      "id": "happycapy-share.missav-official",
+      "name": "MissAV (官方原站) · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「MissAV (官方原站)」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.missav-official"
+    },
+    {
+      "id": "happycapy-share.mitao",
+      "name": "蜜桃影视 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「蜜桃影视」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.mitao"
+    },
+    {
+      "id": "happycapy-share.mogusp",
+      "name": "蘑菇视频 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「蘑菇视频」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.mogusp"
+    },
+    {
+      "id": "happycapy-share.mrds",
+      "name": "每日大赛 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「每日大赛」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.mrds"
+    },
+    {
+      "id": "happycapy-share.one18",
+      "name": "ONE · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「ONE」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.one18"
+    },
+    {
+      "id": "happycapy-share.pandalive",
+      "name": "韩国Pandalive直播 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「韩国Pandalive直播」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.pandalive"
+    },
+    {
+      "id": "happycapy-share.phb",
+      "name": "PH影视 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「PH影视」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.phb"
+    },
+    {
+      "id": "happycapy-share.ptt",
+      "name": "三级片资源 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「三级片资源」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.ptt"
+    },
+    {
+      "id": "happycapy-share.qimaodj",
+      "name": "七猫短剧 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「七猫短剧」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.qimaodj"
+    },
+    {
+      "id": "happycapy-share.qishe",
+      "name": "妻社 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「妻社」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.qishe"
+    },
+    {
+      "id": "happycapy-share.redtube",
+      "name": "RedTube · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「RedTube」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.redtube"
+    },
+    {
+      "id": "happycapy-share.rouav",
+      "name": "肉视频 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「肉视频」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.rouav"
+    },
+    {
+      "id": "happycapy-share.sezhibo",
+      "name": "色直播聚合 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「色直播聚合」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.sezhibo"
+    },
+    {
+      "id": "happycapy-share.stripchat",
+      "name": "Stripchat直播 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「Stripchat直播」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.stripchat"
+    },
+    {
+      "id": "happycapy-share.taoluys",
+      "name": "套路影视 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「套路影视」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.taoluys"
+    },
+    {
+      "id": "happycapy-share.tiktok18",
+      "name": "TikTok · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「TikTok」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.tiktok18"
+    },
+    {
+      "id": "happycapy-share.twitterjx",
+      "name": "Twitter精选 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「Twitter精选」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.twitterjx"
+    },
+    {
+      "id": "happycapy-share.uuhz",
+      "name": "UU黄站 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「UU黄站」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.uuhz"
+    },
+    {
+      "id": "happycapy-share.wanoujj",
+      "name": "玩偶姐姐 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「玩偶姐姐」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.wanoujj"
+    },
+    {
+      "id": "happycapy-share.wuyeyingyuan",
+      "name": "午夜影院 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「午夜影院」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.wuyeyingyuan"
+    },
+    {
+      "id": "happycapy-share.x5x5",
+      "name": "5x5x · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「5x5x」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.x5x5"
+    },
+    {
+      "id": "happycapy-share.x8x8",
+      "name": "8X8X · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「8X8X」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.x8x8"
+    },
+    {
+      "id": "happycapy-share.xanimu",
+      "name": "Xanimu卡通 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「Xanimu卡通」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.xanimu"
+    },
+    {
+      "id": "happycapy-share.xhamster",
+      "name": "xHamster · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「xHamster」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.xhamster"
+    },
+    {
+      "id": "happycapy-share.xiaochunv",
+      "name": "小处女 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「小处女」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.xiaochunv"
+    },
+    {
+      "id": "happycapy-share.xingkongyy",
+      "name": "星空中文影院 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「星空中文影院」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.xingkongyy"
+    },
+    {
+      "id": "happycapy-share.xnxx",
+      "name": "Xnxx · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「Xnxx」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.xnxx"
+    },
+    {
+      "id": "happycapy-share.xvideos",
+      "name": "XVideos · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「XVideos」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.xvideos"
+    },
+    {
+      "id": "happycapy-share.yeguo",
+      "name": "野果 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「野果」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.yeguo"
+    },
+    {
+      "id": "happycapy-share.yeshedj",
+      "name": "夜社短剧 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「夜社短剧」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.yeshedj"
+    },
+    {
+      "id": "happycapy-share.yidianyuan",
+      "name": "乱伦伊甸园 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「乱伦伊甸园」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.yidianyuan"
+    },
+    {
+      "id": "happycapy-share.youwubk",
+      "name": "尤物百科 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「尤物百科」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.youwubk"
+    },
+    {
+      "id": "happycapy-share.yuhuozb",
+      "name": "欲火聚合直播 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「欲火聚合直播」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.yuhuozb"
+    },
+    {
+      "id": "happycapy-share.zhibolp",
+      "name": "直播录屏 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「直播录屏」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.zhibolp"
+    },
+    {
+      "id": "happycapy-share.zx66",
+      "name": "66在线 · Happy Capy",
+      "version": "1.2.0",
+      "author": "shiningth",
+      "description": "连接 Happy Capy 的「66在线」。内网优先，也可手动使用 HTTPS 反代。",
+      "path": "plugins/happycapy-share.zx66"
     }
   ]
 }

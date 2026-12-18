@@ -1,0 +1,19 @@
+{
+  "id": "happycapy-share.ptt",
+  "name": "三级片资源 · Happy Capy",
+  "version": "1.2.0",
+  "entry": "index.js",
+  "author": "shiningth",
+  "description": "连接 Happy Capy 的「三级片资源」。内网优先，也可手动使用 HTTPS 反代。",
+  "httpAllow": [
+    "vcwinford.cc",
+    "ptt03.com",
+    "ptt6.com"
+  ],
+  "permissions": [
+    "ui.sidebar",
+    "ui.page",
+    "ui.settings",
+    "http.get"
+  ]
+}
