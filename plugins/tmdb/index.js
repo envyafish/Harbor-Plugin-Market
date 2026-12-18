@@ -653,7 +653,7 @@ const subscribeForm = {
   description: "按 MoviePilot 的订阅参数提交。剧集可以指定季、开始集和总集数，电影不带这些。打开全集洗版时会同时打开洗版。",
   notice: "选「全部」时不限制质量、分辨率和特效。站点填数字 ID，用逗号分隔。留空的站点、下载器、目录、规则组、剧集组和类别沿用 MoviePilot 默认。搜索间隔留空则跟随系统。",
   fields: [
-    { id: "season", type: "slider", label: "季", min: 0, max: 100, step: 1, value: 1, description: "0 是特别篇。电影不提交季号" },
+    { id: "season", type: "text", label: "季", placeholder: "1", value: "1", description: "0 是特别篇。电影不提交季号" },
     { id: "keyword", type: "text", label: "搜索词", placeholder: "可留空", value: "" },
     { id: "include", type: "text", label: "包含", placeholder: "可留空", value: "" },
     { id: "exclude", type: "text", label: "排除", placeholder: "可留空", value: "" },
@@ -701,8 +701,8 @@ const subscribeForm = {
     },
     { id: "best_version", type: "toggle", label: "洗版", value: false },
     { id: "best_version_full", type: "toggle", label: "全集洗版", value: false, description: "只接受覆盖整季的资源" },
-    { id: "start_episode", type: "slider", label: "开始集", min: 0, max: 2000, step: 1, value: 0, description: "0 表示从第 1 集开始" },
-    { id: "total_episode", type: "slider", label: "总集数", min: 0, max: 2000, step: 1, value: 0, description: "0 表示按节目自己的集数" },
+    { id: "start_episode", type: "text", label: "开始集", placeholder: "留空表示从第 1 集", value: "", description: "0 到 2000" },
+    { id: "total_episode", type: "text", label: "总集数", placeholder: "留空表示按节目集数", value: "", description: "0 到 2000" },
     { id: "search_imdbid", type: "toggle", label: "用 IMDb 搜索", value: false },
     { id: "search_interval", type: "text", label: "搜索间隔", placeholder: "小时，留空跟随系统", value: "", description: "1 到 8760" },
     { id: "custom_words", type: "textarea", label: "识别词", placeholder: "可留空", value: "" },
@@ -734,10 +734,12 @@ function formText(values, id) {
   return typeof value === "string" ? value.trim() : "";
 }
 
-function bounded(values, id, fallback, min, max) {
-  const raw = values && values[id];
-  const number = typeof raw === "number" && Number.isFinite(raw) ? raw : fallback;
-  return Math.min(max, Math.max(min, Math.round(number)));
+function wholeNumber(values, id, fallback, min, max) {
+  const text = formText(values, id);
+  if (!text) return fallback;
+  if (!/^\d{1,4}$/.test(text)) return -1;
+  const number = Number(text);
+  return number >= min && number <= max ? number : -1;
 }
 
 function tmdbTarget(item) {
@@ -991,7 +993,7 @@ async function buildSubscribeForm(target) {
   }
   const fields = [];
   if (tv) {
-    fields.push({ id: "season", type: "slider", label: "季", min: 0, max: 100, step: 1, value: 1, description: "0 是特别篇" });
+    fields.push({ id: "season", type: "text", label: "季", placeholder: "1", value: "1", description: "0 是特别篇" });
   }
   fields.push(
     { id: "keyword", type: "text", label: "搜索词", placeholder: "可留空", value: "" },
@@ -1002,8 +1004,8 @@ async function buildSubscribeForm(target) {
   fields.push({ id: "best_version", type: "toggle", label: "洗版", value: false });
   if (tv) {
     fields.push({ id: "best_version_full", type: "toggle", label: "全集洗版", value: false, description: "只接受覆盖整季的资源" });
-    fields.push({ id: "start_episode", type: "slider", label: "开始集", min: 0, max: 2000, step: 1, value: 0, description: "0 表示从第 1 集开始" });
-    fields.push({ id: "total_episode", type: "slider", label: "总集数", min: 0, max: 2000, step: 1, value: 0, description: "0 表示按节目自己的集数" });
+    fields.push({ id: "start_episode", type: "text", label: "开始集", placeholder: "留空表示从第 1 集", value: "", description: "0 到 2000" });
+    fields.push({ id: "total_episode", type: "text", label: "总集数", placeholder: "留空表示按节目集数", value: "", description: "0 到 2000" });
   }
   fields.push(
     { id: "search_imdbid", type: "toggle", label: "用 IMDb 搜索", value: false },
@@ -1107,9 +1109,9 @@ function subscribeBody(item, target, values) {
   };
   if (item.year) body.year = String(item.year);
   if (target.kind === "tv") {
-    body.season = bounded(values, "season", 1, 0, 100);
-    const start = bounded(values, "start_episode", 0, 0, 2000);
-    const total = bounded(values, "total_episode", 0, 0, 2000);
+    body.season = wholeNumber(values, "season", 1, 0, 100);
+    const start = wholeNumber(values, "start_episode", 0, 0, 2000);
+    const total = wholeNumber(values, "total_episode", 0, 0, 2000);
     if (start > 0) body.start_episode = start;
     if (total > 0) body.total_episode = total;
   }
@@ -1179,6 +1181,15 @@ async function subscribe(payload) {
     if (hours < 0) {
       await harbor.call("notify", { message: "搜索间隔要是 1 到 8760 的小时数", level: "error" });
       return;
+    }
+    if (target.kind === "tv") {
+      const season = wholeNumber(values, "season", 1, 0, 100);
+      const start = wholeNumber(values, "start_episode", 0, 0, 2000);
+      const total = wholeNumber(values, "total_episode", 0, 0, 2000);
+      if (season < 0 || start < 0 || total < 0) {
+        await harbor.call("notify", { message: "季要是 0 到 100，开始集和总集数要是 0 到 2000", level: "error" });
+        return;
+      }
     }
     if (chosenSites(values) == null) {
       await harbor.call("notify", { message: "站点 ID 需要是数字", level: "error" });
