@@ -1,0 +1,19 @@
+{
+  "id": "happycapy-share.huangdou",
+  "name": "黄豆 · Happy Capy",
+  "version": "1.2.0",
+  "entry": "index.js",
+  "author": "shiningth",
+  "description": "连接 Happy Capy 的「黄豆」。内网优先，也可手动使用 HTTPS 反代。",
+  "httpAllow": [
+    "hzlld56.com",
+    "ddptf0ehdtvn0.cloudfront.net",
+    "newbofang02e.hzlld56.com"
+  ],
+  "permissions": [
+    "ui.sidebar",
+    "ui.page",
+    "ui.settings",
+    "http.get"
+  ]
+}

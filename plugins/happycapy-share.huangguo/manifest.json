@@ -1,0 +1,24 @@
+{
+  "id": "happycapy-share.huangguo",
+  "name": "黄果短剧 · Happy Capy",
+  "version": "1.2.0",
+  "entry": "index.js",
+  "author": "shiningth",
+  "description": "连接 Happy Capy 的「黄果短剧」。内网优先，也可手动使用 HTTPS 反代。",
+  "httpAllow": [
+    "huangguoai.com",
+    "wysqmxmna.cc",
+    "pkkeywzc.cc",
+    "d2f1636icqru0f.cloudfront.net",
+    "tjyyjk.cn",
+    "qnlycc.cn",
+    "ceshi1123.shop",
+    "bcsnn.cn"
+  ],
+  "permissions": [
+    "ui.sidebar",
+    "ui.page",
+    "ui.settings",
+    "http.get"
+  ]
+}
