@@ -1,0 +1,21 @@
+{
+  "id": "happycapy-share.bilibili",
+  "name": "哔哩哔哩 · Happy Capy",
+  "version": "1.2.0",
+  "entry": "index.js",
+  "author": "shiningth",
+  "description": "连接 Happy Capy 的「哔哩哔哩」。内网优先，也可手动使用 HTTPS 反代。",
+  "httpAllow": [
+    "bilibili.com",
+    "hdslb.com",
+    "bilivideo.com",
+    "bilivideo.cn",
+    "mcdn.bilivideo.cn"
+  ],
+  "permissions": [
+    "ui.sidebar",
+    "ui.page",
+    "ui.settings",
+    "http.get"
+  ]
+}
