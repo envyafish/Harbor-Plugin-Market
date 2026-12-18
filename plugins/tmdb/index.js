@@ -721,11 +721,11 @@ harbor.register({
   settings: { title: "TMDB" },
   search: { title: "TMDB" },
   detailActions: [
-    { id: "subscribe", label: "订阅", scope: "plugin", form: subscribeForm },
+    { id: "subscribe", label: "订阅", scope: "plugin", dynamic: true, form: subscribeForm },
   ],
   cardMenu: [
     { id: "open", label: "在 TMDB 打开", scope: "plugin" },
-    { id: "subscribe", label: "订阅", scope: "plugin", form: subscribeForm },
+    { id: "subscribe", label: "订阅", scope: "plugin", dynamic: true, form: subscribeForm },
   ],
 });
 
@@ -779,6 +779,320 @@ function nameList(value) {
   return names;
 }
 
+let formMaps = { sites: {}, groups: {}, downloaders: {}, episodes: {} };
+
+function listed(payload) {
+  let data = payload;
+  if (data && typeof data === "object" && !Array.isArray(data) && Object.prototype.hasOwnProperty.call(data, "data")) {
+    data = data.data;
+  }
+  if (typeof data === "string") {
+    try {
+      data = JSON.parse(data);
+    } catch {
+      return [];
+    }
+  }
+  if (Array.isArray(data)) return data;
+  if (!data || typeof data !== "object") return [];
+  if (Array.isArray(data.results)) return data.results;
+  if (Array.isArray(data.episode_groups)) return data.episode_groups;
+  const values = Object.values(data);
+  if (values.length && values.every((value) => Array.isArray(value))) return values.flat();
+  if (values.length && values.every((value) => value && typeof value === "object" && !Array.isArray(value))) {
+    return Object.keys(data).map((key) => {
+      const value = data[key];
+      const name = typeof value.name === "string" && value.name.trim() ? value.name.trim() : key;
+      return Object.assign({}, value, { name: name });
+    });
+  }
+  return [];
+}
+
+function rememberChoice(map, prefix, rawId, label, real) {
+  const text = clip(label, 24);
+  if (!text) return null;
+  let id = String(rawId == null ? "" : rawId);
+  if (!/^[a-zA-Z0-9_-]{1,32}$/.test(id) || Object.prototype.hasOwnProperty.call(map, id)) {
+    id = prefix + Object.keys(map).length;
+  }
+  if (!/^[a-zA-Z0-9_-]{1,32}$/.test(id) || Object.prototype.hasOwnProperty.call(map, id)) return null;
+  map[id] = real;
+  return { id: id, label: text };
+}
+
+function takeOptions(entries, prefix, map) {
+  const options = [];
+  for (const entry of entries) {
+    const option = rememberChoice(map, prefix, entry.id, entry.label, entry.real);
+    if (!option) continue;
+    options.push(option);
+    if (options.length === 200) break;
+  }
+  return options;
+}
+
+async function mpGet(path) {
+  const origin = subscribeOrigin.trim().replace(/\/$/, "");
+  const key = subscribeKey.trim();
+  if (!origin || !key) return null;
+  const text = await Promise.race([
+    harbor.call("httpGet", { url: origin + path, headers: { "X-API-KEY": key } }),
+    new Promise((resolve) => setTimeout(() => resolve(null), 8000)),
+  ]);
+  if (typeof text !== "string" || !text) return null;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+function readSites(payload) {
+  const entries = [];
+  for (const site of listed(payload)) {
+    if (!site || typeof site !== "object") continue;
+    if (site.is_active === false) continue;
+    const name = typeof site.name === "string" ? site.name.trim() : "";
+    if (!name || !/^\d{1,9}$/.test(String(site.id)) || Number(site.id) <= 0) continue;
+    entries.push({ id: String(site.id), label: name, real: Number(site.id) });
+  }
+  return takeOptions(entries, "s", formMaps.sites);
+}
+
+function readGroups(payload) {
+  const entries = [];
+  for (const group of listed(payload)) {
+    const name = typeof group === "string"
+      ? group.trim()
+      : group && typeof group.name === "string"
+        ? group.name.trim()
+        : "";
+    if (!name) continue;
+    entries.push({ id: "g" + entries.length, label: name, real: name });
+  }
+  return takeOptions(entries, "g", formMaps.groups);
+}
+
+function readDownloaders(payload) {
+  const entries = [];
+  for (const item of listed(payload)) {
+    if (!item || typeof item !== "object") continue;
+    if (item.enabled === false) continue;
+    const name = typeof item.name === "string" ? item.name.trim() : "";
+    if (!name) continue;
+    entries.push({ id: "d" + entries.length, label: name, real: name });
+  }
+  return takeOptions(entries, "d", formMaps.downloaders);
+}
+
+function readEpisodes(payload) {
+  const entries = [];
+  for (const group of listed(payload)) {
+    if (!group || typeof group !== "object") continue;
+    const id = typeof group.id === "string" ? group.id.trim() : "";
+    const name = typeof group.name === "string" ? group.name.trim() : "";
+    if (!id || !name) continue;
+    entries.push({ id: id, label: name, real: id });
+  }
+  return takeOptions(entries, "e", formMaps.episodes);
+}
+
+function checksField(id, label, options) {
+  return {
+    id: id,
+    type: "checks",
+    label: label,
+    description: "不选则沿用 MoviePilot 默认",
+    value: [],
+    options: options,
+  };
+}
+
+function defaultSelect(id, label, description, options) {
+  return {
+    id: id,
+    type: "select",
+    label: label,
+    description: description,
+    value: "none",
+    options: [{ id: "none", label: "默认" }].concat(options),
+  };
+}
+
+function qualityFields() {
+  return [
+    {
+      id: "quality",
+      type: "select",
+      label: "质量",
+      value: "all",
+      options: [
+        { id: "all", label: "全部" },
+        { id: "bluray_raw", label: "蓝光原盘" },
+        { id: "remux", label: "Remux" },
+        { id: "bluray", label: "BluRay" },
+        { id: "uhd", label: "UHD" },
+        { id: "webdl", label: "WEB-DL" },
+        { id: "hdtv", label: "HDTV" },
+        { id: "h265", label: "H265" },
+        { id: "h264", label: "H264" },
+      ],
+    },
+    {
+      id: "resolution",
+      type: "select",
+      label: "分辨率",
+      value: "all",
+      options: [
+        { id: "all", label: "全部" },
+        { id: "4k", label: "4K" },
+        { id: "1080p", label: "1080p" },
+        { id: "720p", label: "720p" },
+      ],
+    },
+    {
+      id: "effect",
+      type: "select",
+      label: "特效",
+      value: "all",
+      options: [
+        { id: "all", label: "全部" },
+        { id: "dv", label: "杜比视界" },
+        { id: "atmos", label: "杜比全景声" },
+        { id: "hdr", label: "HDR" },
+        { id: "sdr", label: "SDR" },
+      ],
+    },
+  ];
+}
+
+async function buildSubscribeForm(target) {
+  formMaps = { sites: {}, groups: {}, downloaders: {}, episodes: {} };
+  const tv = !!(target && target.kind === "tv");
+  await ensureConfig();
+  const origin = subscribeOrigin.trim();
+  const key = subscribeKey.trim();
+  let sites = [];
+  let groups = [];
+  let downloaders = [];
+  let episodes = [];
+  if (origin && key) {
+    const jobs = await Promise.all([
+      mpGet("/api/v1/site/").catch(() => null),
+      mpGet("/api/v1/system/setting/UserFilterRuleGroups").catch(() => null),
+      mpGet("/api/v1/system/setting/Downloaders").catch(() => null),
+      tv ? mpGet("/api/v1/media/groups/" + target.id).catch(() => null) : Promise.resolve(null),
+    ]);
+    sites = readSites(jobs[0]);
+    groups = readGroups(jobs[1]);
+    downloaders = readDownloaders(jobs[2]);
+    episodes = tv ? readEpisodes(jobs[3]) : [];
+  }
+  const fields = [];
+  if (tv) {
+    fields.push({ id: "season", type: "slider", label: "季", min: 0, max: 100, step: 1, value: 1, description: "0 是特别篇" });
+  }
+  fields.push(
+    { id: "keyword", type: "text", label: "搜索词", placeholder: "可留空", value: "" },
+    { id: "include", type: "text", label: "包含", placeholder: "可留空", value: "" },
+    { id: "exclude", type: "text", label: "排除", placeholder: "可留空", value: "" },
+  );
+  for (const field of qualityFields()) fields.push(field);
+  fields.push({ id: "best_version", type: "toggle", label: "洗版", value: false });
+  if (tv) {
+    fields.push({ id: "best_version_full", type: "toggle", label: "全集洗版", value: false, description: "只接受覆盖整季的资源" });
+    fields.push({ id: "start_episode", type: "slider", label: "开始集", min: 0, max: 2000, step: 1, value: 0, description: "0 表示从第 1 集开始" });
+    fields.push({ id: "total_episode", type: "slider", label: "总集数", min: 0, max: 2000, step: 1, value: 0, description: "0 表示按节目自己的集数" });
+  }
+  fields.push(
+    { id: "search_imdbid", type: "toggle", label: "用 IMDb 搜索", value: false },
+    { id: "search_interval", type: "text", label: "搜索间隔", placeholder: "小时，留空跟随系统", value: "", description: "1 到 8760" },
+    { id: "custom_words", type: "textarea", label: "识别词", placeholder: "可留空", value: "" },
+    { id: "save_path", type: "text", label: "保存目录", placeholder: "可留空", value: "" },
+  );
+  if (downloaders.length) {
+    fields.push(defaultSelect("downloader", "下载器", "默认使用 MoviePilot 的下载器", downloaders));
+  } else {
+    fields.push({ id: "downloader", type: "text", label: "下载器", placeholder: "可留空", value: "" });
+  }
+  fields.push(sites.length ? checksField("sites", "站点", sites) : { id: "sites", type: "text", label: "站点", placeholder: "1,2,3", value: "" });
+  fields.push(groups.length ? checksField("filter_groups", "过滤规则组", groups) : { id: "filter_groups", type: "text", label: "过滤规则组", placeholder: "名称，逗号分隔", value: "" });
+  if (tv) {
+    fields.push(episodes.length
+      ? defaultSelect("episode_group", "剧集组", "默认按 TMDB 的播出顺序", episodes)
+      : { id: "episode_group", type: "text", label: "剧集组", placeholder: "可留空", value: "" });
+  }
+  fields.push({ id: "media_category", type: "text", label: "媒体类别", placeholder: "可留空", value: "" });
+  const missing = [];
+  if (!origin || !key) {
+    missing.push("先在设置里保存 MoviePilot 地址和 API Key，站点、规则组和剧集组才会列出来。");
+  } else {
+    const names = [];
+    if (!sites.length) names.push("站点");
+    if (!downloaders.length) names.push("下载器");
+    if (!groups.length) names.push("过滤规则组");
+    if (tv && !episodes.length) names.push("剧集组");
+    if (names.length) missing.push(names.join("、") + "没有从 MoviePilot 读到，可以手填。");
+  }
+  return {
+    description: (tv
+      ? "提交剧集订阅。可以指定季、开始集、总集数和剧集组。打开全集洗版时会同时打开洗版。"
+      : "提交电影订阅。不包含季、集数和剧集组。") + (missing.length ? missing.join("") : ""),
+    notice: tv
+      ? "留空的站点、下载器、目录、规则组、剧集组和类别沿用 MoviePilot 默认。搜索间隔留空则跟随系统。"
+      : "留空的站点、下载器、目录、规则组和类别沿用 MoviePilot 默认。搜索间隔留空则跟随系统。",
+    fields: fields,
+  };
+}
+
+harbor.handle("getActionForm", async (args) => {
+  if (!args || args.actionId !== "subscribe") return { fields: [] };
+  const item = args.item && typeof args.item === "object" ? args.item : {};
+  return buildSubscribeForm(tmdbTarget(item));
+});
+
+function chosenSites(values) {
+  const raw = values && values.sites;
+  if (Array.isArray(raw)) {
+    const ids = [];
+    for (const key of raw) {
+      if (typeof key !== "string") continue;
+      const mapped = formMaps.sites[key];
+      const number = typeof mapped === "number" ? mapped : /^\d{1,9}$/.test(key) ? Number(key) : 0;
+      if (number > 0 && !ids.includes(number)) ids.push(number);
+      if (ids.length === 200) break;
+    }
+    return ids;
+  }
+  return siteIds(typeof raw === "string" ? raw : "");
+}
+
+function chosenGroups(values) {
+  const raw = values && values.filter_groups;
+  if (Array.isArray(raw)) {
+    const names = [];
+    for (const key of raw) {
+      if (typeof key !== "string") continue;
+      const name = clip(typeof formMaps.groups[key] === "string" ? formMaps.groups[key] : "", 40);
+      if (name && !names.includes(name)) names.push(name);
+      if (names.length === 200) break;
+    }
+    return names;
+  }
+  return nameList(formText(values, "filter_groups"));
+}
+
+function mappedText(values, field, map) {
+  const text = formText(values, field);
+  if (!text || text === "none") return "";
+  if (map && Object.prototype.hasOwnProperty.call(map, text)) {
+    const value = map[text];
+    return typeof value === "string" ? value.trim() : "";
+  }
+  return text;
+}
+
 function subscribeBody(item, target, values) {
   const full = values && values.best_version_full === true ? 1 : 0;
   const body = {
@@ -805,8 +1119,6 @@ function subscribeBody(item, target, values) {
     ["exclude", "exclude"],
     ["custom_words", "custom_words"],
     ["save_path", "save_path"],
-    ["downloader", "downloader"],
-    ["episode_group", "episode_group"],
     ["media_category", "media_category"],
   ];
   for (const [field, key] of textFields) {
@@ -819,11 +1131,17 @@ function subscribeBody(item, target, values) {
   if (quality) body.quality = quality;
   if (resolution) body.resolution = resolution;
   if (effect) body.effect = effect;
+  const downloader = mappedText(values, "downloader", formMaps.downloaders);
+  if (downloader) body.downloader = downloader;
+  if (target.kind === "tv") {
+    const episode = mappedText(values, "episode_group", formMaps.episodes);
+    if (episode) body.episode_group = episode;
+  }
   const hours = searchInterval(formText(values, "search_interval"));
   if (hours > 0) body.search_interval = hours;
-  const sites = siteIds(formText(values, "sites"));
+  const sites = chosenSites(values);
   if (sites && sites.length) body.sites = sites;
-  const groups = nameList(formText(values, "filter_groups"));
+  const groups = chosenGroups(values);
   if (groups.length) body.filter_groups = groups;
   return body;
 }
@@ -862,7 +1180,7 @@ async function subscribe(payload) {
       await harbor.call("notify", { message: "搜索间隔要是 1 到 8760 的小时数", level: "error" });
       return;
     }
-    if (siteIds(formText(values, "sites")) == null) {
+    if (chosenSites(values) == null) {
       await harbor.call("notify", { message: "站点 ID 需要是数字", level: "error" });
       return;
     }
