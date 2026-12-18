@@ -12,7 +12,7 @@
     {
       "id": "happycapy-hongguo",
       "name": "红果短剧 · Happy Capy",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "author": "happycapy",
       "description": "连接 Happy Capy 的「红果短剧」。内网优先，也可手动使用 HTTPS 反代。列表可以翻页，详情可以下载。",
       "path": "plugins/happycapy-hongguo"

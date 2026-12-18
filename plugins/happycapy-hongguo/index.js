@@ -390,14 +390,11 @@ function MAKE_ADAPTER({ id, json, request, absolute, webUrl, clean, endpoint, ur
     { id: "lan", label: "仅内网" },
     { id: "domain", label: "仅域名" },
   ];
-  const PAGE_WINDOW = 500;
-  const MAX_CARDS = 50;
   const settings = { lan: "", domain: "", route: "auto" };
-  const state = { filter: "home", query: "", page: 1, window: 0, ticket: 0, pager: null };
+  const state = { filter: "home", query: "", page: 1, ticket: 0, pager: null };
   const entries = new Map();
   const aliases = new Map();
   const pageCache = new Map();
-  const pageSpans = new Map();
   const detailCache = new Map();
   const coverCache = new Map();
   let storageWrite = Promise.resolve();
@@ -682,17 +679,17 @@ function MAKE_ADAPTER({ id, json, request, absolute, webUrl, clean, endpoint, ur
     return result;
   }
 
-  function publish({ status, error, rows = [], base, pageSize = MAX_CARDS, pages, more = false, total }) {
-    const size = positive(pageSize) || MAX_CARDS;
+  function publish({ status, error, rows = [], base, pageSize = 0, pages, more = false, total }) {
+    const size = positive(pageSize) || rows.length;
     const pageCount = positive(pages);
     const knownTotal = positive(total);
     const pagerTotal = knownTotal || (pageCount ? pageCount * size : 0);
     if (status === "ready") {
-      state.pager = { pageSize: size, total: Math.min(1000000, pagerTotal), hasMore: !!more };
+      state.pager = { pageSize: size, total: pagerTotal, hasMore: !!more };
     }
     const pager = status === "loading" && state.pager
       ? state.pager
-      : { pageSize: size, total: Math.min(1000000, pagerTotal), hasMore: !!more };
+      : { pageSize: size, total: pagerTotal, hasMore: !!more };
     harbor.setLibrary({
       groups: groups(),
       activeFilterId: state.filter,
@@ -716,7 +713,6 @@ function MAKE_ADAPTER({ id, json, request, absolute, webUrl, clean, endpoint, ur
         { id: "lan", label: "内网地址", type: "origin", value: settings.lan },
         { id: "domain", label: "域名地址", type: "origin", value: settings.domain },
         { id: "route", label: "连接方式", type: "select", options: ROUTES, value: settings.route },
-        { id: "jump", label: "跳至页码", type: "text", value: "", placeholder: "例如 12", description: "可输入任意已有页码。列表底部也可以翻页和跳转。" },
       ],
     });
   }
@@ -745,44 +741,16 @@ function MAKE_ADAPTER({ id, json, request, absolute, webUrl, clean, endpoint, ur
   }
 
   async function catalog(base, filter, query, page, timeout) {
-    const first = await sourcePage(base, filter, query, 1, timeout);
-    let sourceIndex = page;
-    let slice = 0;
-    const multipleSlices = first.items.length > MAX_CARDS;
-    if (multipleSlices) {
-      const key = JSON.stringify([base, filter, query]);
-      if (!pageSpans.has(key)) {
-        pageSpans.set(key, []);
-        if (pageSpans.size > 16) pageSpans.delete(pageSpans.keys().next().value);
-      }
-      const spans = pageSpans.get(key);
-      let remaining = page;
-      for (sourceIndex = 1; ; sourceIndex++) {
-        if (!spans[sourceIndex - 1]) {
-          const row = await sourcePage(base, filter, query, sourceIndex, timeout);
-          spans[sourceIndex - 1] = Math.max(1, Math.ceil(row.items.length / MAX_CARDS));
-        }
-        const span = spans[sourceIndex - 1];
-        if (remaining <= span) {
-          slice = remaining - 1;
-          break;
-        }
-        remaining -= span;
-      }
-    }
-    const data = sourceIndex === 1 ? first : await sourcePage(base, filter, query, sourceIndex, timeout);
-    const repeated = sourceIndex > 1 && data.items.length > 0 && data.items.map((item) => item.id).join("\n") === first.items.map((item) => item.id).join("\n");
-    if (repeated) throw new Error("该来源未返回不同的第 " + sourceIndex + " 页");
-    const rows = data.items.slice(slice * MAX_CARDS, (slice + 1) * MAX_CARDS);
+    const data = await sourcePage(base, filter, query, page, timeout);
     const sourceCount = positive(data.pageCount);
-    const laterPage = data.hasMore ?? (sourceCount > sourceIndex);
+    const laterPage = data.hasMore ?? (sourceCount > page);
     return {
-      rows, base,
-      pageSize: Math.min(MAX_CARDS, positive(data.pageSize) || first.items.length || MAX_CARDS),
+      rows: data.items, base,
+      pageSize: positive(data.pageSize) || data.items.length,
       total: positive(data.total),
-      pages: multipleSlices ? 0 : sourceCount,
-      provisional: data.provisional === true || (!data.total && data.hasMore !== false && sourceCount <= sourceIndex + 1),
-      more: !!rows.length && (data.items.length > (slice + 1) * MAX_CARDS || laterPage),
+      pages: sourceCount,
+      provisional: data.provisional === true || (!data.total && data.hasMore !== false && sourceCount <= page + 1),
+      more: !!data.items.length && laterPage,
     };
   }
 
@@ -829,7 +797,6 @@ function MAKE_ADAPTER({ id, json, request, absolute, webUrl, clean, endpoint, ur
 
   function go(page) {
     state.page = page;
-    state.window = Math.floor((page - 1) / PAGE_WINDOW);
     if (shown) void load();
   }
 
@@ -968,10 +935,10 @@ function MAKE_ADAPTER({ id, json, request, absolute, webUrl, clean, endpoint, ur
     }
     await persist();
     fieldValues();
-    go(positive(values.jump) || state.page);
+    go(state.page);
   });
 
-  harbor.register({ sidebar: { label: title, icon }, page: { title }, settings: { title: "Happy Capy 地址与翻页" }, search: { title } });
+  harbor.register({ sidebar: { label: title, icon }, page: { title }, settings: { title: "Happy Capy 地址" }, search: { title } });
   const initialized = (async () => {
     try {
       const saved = await harbor.call("storageGet");
