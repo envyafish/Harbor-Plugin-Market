@@ -2,6 +2,8 @@
 
 Harbor 的官方插件仓库。别人可以提交插件，Harbor 读取根目录的 `catalog.json` 来列出、安装和更新。
 
+插件能用的接口见 [docs/PLUGIN_HOST.md](docs/PLUGIN_HOST.md)。
+
 ## 目录
 
 ```text
