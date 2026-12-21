@@ -237,6 +237,113 @@ function cardFrom(item, kind) {
   };
 }
 
+const libraryCache = new Map();
+
+function normalizeTitle(value) {
+  return String(value || "")
+    .trim()
+    .toLowerCase()
+    .replace(/\(\d{4}\)$/g, "")
+    .replace(/[\s:：·・.。,，!！?？'"“”\-—]/g, "");
+}
+
+function matchScore(name, wanted) {
+  if (!name || !wanted) return 0;
+  if (name === wanted) return 3;
+  if (name.startsWith(wanted) || wanted.startsWith(name)) return 2;
+  if (name.includes(wanted) || wanted.includes(name)) return 1;
+  return 0;
+}
+
+function libraryItems(result) {
+  return result && Array.isArray(result.items) ? result.items : [];
+}
+
+function validLibraryId(id) {
+  const value = String(id || "");
+  return /^[\w.-]{1,80}$/.test(value) ? value : "";
+}
+
+async function findLibraryId(card) {
+  const key = card && card.id ? String(card.id) : "";
+  if (!key) return "";
+  if (libraryCache.has(key)) return libraryCache.get(key);
+  const parsed = /^([mt])(\d{1,12})$/.exec(key);
+  if (!parsed) return "";
+  const kind = parsed[1] === "t" ? "Series" : "Movie";
+  let found = "";
+  try {
+    const byProvider = await harbor.call("getItems", {
+      anyProviderIdEquals: "Tmdb." + parsed[2],
+      includeItemTypes: kind,
+      recursive: true,
+      limit: 1,
+    });
+    found = validLibraryId(libraryItems(byProvider)[0] && libraryItems(byProvider)[0].id);
+  } catch {}
+  if (!found && card.title) {
+    try {
+      const result = await harbor.call("getItems", {
+        searchTerm: card.title,
+        includeItemTypes: kind,
+        recursive: true,
+        limit: 8,
+      });
+      const wanted = normalizeTitle(card.title);
+      const year = Number(card.year) || 0;
+      let best = null;
+      let bestScore = 0;
+      for (const item of libraryItems(result)) {
+        const score = Math.max(
+          matchScore(normalizeTitle(item.name), wanted),
+          matchScore(normalizeTitle(item.originalTitle), wanted),
+        );
+        if (score < 2) continue;
+        const itemYear = Number(item.year) || 0;
+        if (year && itemYear && Math.abs(year - itemYear) > 1) continue;
+        if (score > bestScore) {
+          best = item;
+          bestScore = score;
+        }
+      }
+      found = validLibraryId(best && best.id);
+    } catch {}
+  }
+  libraryCache.set(key, found);
+  if (libraryCache.size > 400) libraryCache.delete(libraryCache.keys().next().value);
+  return found;
+}
+
+function withLibrary(card, libraryId) {
+  if (!card || !libraryId) return card;
+  const badges = Array.isArray(card.badge) ? card.badge.slice() : card.badge ? [String(card.badge)] : [];
+  if (!badges.includes("在库")) badges.push("在库");
+  return {
+    ...card,
+    libraryItemId: libraryId,
+    open: "library",
+    badge: badges.slice(0, 4),
+  };
+}
+
+async function mapPool(items, limit, fn) {
+  const out = new Array(items.length);
+  let next = 0;
+  async function worker() {
+    while (next < items.length) {
+      const index = next;
+      next += 1;
+      out[index] = await fn(items[index], index);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, () => worker()));
+  return out;
+}
+
+async function markLibrary(cards) {
+  return mapPool(cards, 4, async (card) => withLibrary(card, await findLibraryId(card)));
+}
+
 function pageUrl(kind, id) {
   return "https://www.themoviedb.org/" + (kind === "tv" ? "tv/" : "movie/") + id;
 }
@@ -373,7 +480,12 @@ async function loadList() {
     showError(error instanceof Error && error.message ? error.message : "没有取到 TMDB", invalid);
     return;
   }
-  if (gen === requestGen) publish();
+  if (gen !== requestGen) return;
+  publish();
+  const matched = await markLibrary(rows);
+  if (gen !== requestGen) return;
+  rows = matched;
+  publish();
 }
 
 async function publishHome() {
@@ -384,10 +496,10 @@ async function publishHome() {
       getJson("/movie/popular", { page: 1 }),
       getJson("/tv/popular", { page: 1 }),
     ]);
-    const items = []
+    const items = await markLibrary([]
       .concat((movies.results || []).slice(0, HOME_EACH).map((item) => cardFrom(item, "movie")))
       .concat((shows.results || []).slice(0, HOME_EACH).map((item) => cardFrom(item, "tv")))
-      .filter(Boolean);
+      .filter(Boolean));
     harbor.setHome({ title: "TMDB 热门", items });
   } catch {
     // 首页这一行失败时保留上一次的内容。
@@ -621,7 +733,7 @@ harbor.handle("search", async (payload) => {
     items.push(card);
     if (items.length === 16) break;
   }
-  return { items };
+  return { items: await markLibrary(items) };
 });
 
 const QUALITY = {
