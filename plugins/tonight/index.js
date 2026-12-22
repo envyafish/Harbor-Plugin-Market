@@ -32,6 +32,13 @@ const RATINGS = [
   { id: "r8", label: "8 分以上", min: 8 },
 ];
 
+// 只用在电影上，剧集的片长各家服务器算法不一样。
+const LENGTHS = [
+  { id: "short", label: "90 分钟内", from: 1, to: 90 },
+  { id: "normal", label: "90 分钟到两小时", from: 90, to: 120 },
+  { id: "long", label: "两小时以上", from: 120, to: Infinity },
+];
+
 const KINDS = [
   { id: "movie", label: "电影", type: "Movie" },
   { id: "tv", label: "剧集", type: "Series" },
@@ -44,7 +51,9 @@ const MAX_HISTORY = 20;
 const DEFAULT_COUNT = 3;
 
 let kindId = "movie";
-let choice = { mood: "", era: "", rating: "", seen: "unseen" };
+let choice = { mood: "", era: "", rating: "", length: "", seen: "unseen" };
+// Harbor 1.7.10 起才给片长，没见过片长就不显示这一组。
+let knowsLength = false;
 let status = "loading";
 let errorText = "";
 let batches = [];
@@ -52,7 +61,12 @@ let batchIndex = -1;
 let drawSeq = 0;
 let homeSeq = 0;
 
-let saved = { count: DEFAULT_COUNT, blocked: [], recent: [], daily: { day: "", ids: [] } };
+// 能抽电影或剧集的媒体库。Harbor 1.7.10 之前不给类型，那时全部列出来。
+const LIBRARY_KINDS = { movies: ["movie"], tvshows: ["tv"], mixed: ["movie", "tv"], "": ["movie", "tv"] };
+const MAX_LIBRARIES = 31;
+let libraries = [];
+
+let saved = { count: DEFAULT_COUNT, library: "", blocked: [], recent: [], daily: { day: "", ids: [] } };
 
 function idList(value, max) {
   if (!Array.isArray(value)) return [];
@@ -71,6 +85,7 @@ const ready = (async () => {
       const daily = stored.daily && typeof stored.daily === "object" ? stored.daily : {};
       saved = {
         count: countOf(stored.count),
+        library: idList([stored.library], 1)[0] || "",
         blocked: idList(stored.blocked, MAX_BLOCKED),
         recent: idList(stored.recent, MAX_RECENT),
         daily: { day: typeof daily.day === "string" ? daily.day : "", ids: idList(daily.ids, 10) },
@@ -80,6 +95,45 @@ const ready = (async () => {
     // 读不到就用默认值。
   }
 })();
+
+async function loadLibraries() {
+  try {
+    const views = await harbor.call("getViews");
+    libraries = (Array.isArray(views) ? views : [])
+      .filter((view) => view && view.id && view.name && LIBRARY_KINDS[view.collectionType || ""])
+      .slice(0, MAX_LIBRARIES);
+  } catch {
+    // 读不到就留着上一次的列表。
+  }
+}
+
+/** 换了服务器，或者库被删了，就当作全部媒体库。 */
+function currentLibrary() {
+  return libraries.find((view) => view.id === saved.library);
+}
+
+function kindsHere() {
+  const library = currentLibrary();
+  const ids = LIBRARY_KINDS[(library && library.collectionType) || ""];
+  return KINDS.filter((kind) => ids.includes(kind.id));
+}
+
+function keepKind() {
+  const kinds = kindsHere();
+  if (!kinds.some((kind) => kind.id === kindId)) kindId = kinds[0].id;
+}
+
+function librarySwitcher() {
+  if (libraries.length < 2) return undefined;
+  const library = currentLibrary();
+  return {
+    activeId: library ? "lib-" + libraries.indexOf(library) : "all",
+    options: [
+      { id: "all", label: "全部媒体库" },
+      ...libraries.map((view, index) => ({ id: "lib-" + index, label: view.name })),
+    ],
+  };
+}
 
 async function save() {
   try {
@@ -103,6 +157,15 @@ function hasGenre(item, genres) {
   return genres.some((name) => have.includes(name.toLowerCase()));
 }
 
+function minutesOf(item) {
+  const seconds = Number(item.runtimeSec);
+  return seconds > 0 ? Math.max(1, Math.round(seconds / 60)) : 0;
+}
+
+function lengthOf(kind, picked) {
+  return kind.type === "Movie" ? LENGTHS.find((entry) => entry.id === picked.length) : undefined;
+}
+
 function queryFrom(kind, picked) {
   const era = ERAS.find((entry) => entry.id === picked.era);
   const rating = RATINGS.find((entry) => entry.id === picked.rating);
@@ -113,6 +176,8 @@ function queryFrom(kind, picked) {
     limit: DRAW_LIMIT,
     filters: picked.seen === "seen" ? "IsPlayed" : "IsUnplayed",
   };
+  const library = currentLibrary();
+  if (library) query.parentId = library.id;
   if (era) {
     const years = [];
     for (let year = era.from; year <= era.to; year += 1) years.push(year);
@@ -135,6 +200,13 @@ function fits(item, kind, picked, mood) {
   if (era && !(item.year >= era.from && item.year <= era.to)) return false;
   const rating = RATINGS.find((entry) => entry.id === picked.rating);
   if (rating && !(Number(item.communityRating) >= rating.min)) return false;
+  const length = lengthOf(kind, picked);
+  if (length) {
+    const minutes = minutesOf(item);
+    // 正好 90 分钟算前一档，正好两小时算中间一档。
+    if (!(minutes >= length.from && minutes <= length.to)) return false;
+    if (length.from > 1 && minutes === length.from) return false;
+  }
   if (mood && !hasGenre(item, mood.genres)) return false;
   return true;
 }
@@ -145,16 +217,26 @@ async function candidates(kind, picked, wanted) {
   const found = new Map();
   const collect = (items) => {
     for (const item of items) {
+      if (item && item.type === "Movie" && minutesOf(item) > 0) knowsLength = true;
       if (fits(item, kind, picked, mood) && !saved.blocked.includes(item.id)) found.set(item.id, item);
     }
   };
+  // 服务器不能按片长查，选了片长就多抽几次。抽到的不满一页，说明已经全在这里了。
+  const rounds = lengthOf(kind, picked) ? 4 : 1;
+  const gather = async (request) => {
+    for (let round = 0; round < rounds && found.size < wanted; round += 1) {
+      const items = await fetchPool(request);
+      collect(items);
+      if (items.length < DRAW_LIMIT) return;
+    }
+  };
   if (!mood) {
-    collect(await fetchPool(query));
+    await gather(query);
     return [...found.values()];
   }
   // Emby 用竖线分隔多个类型，飞牛用逗号。
   for (const separator of ["|", ","]) {
-    collect(await fetchPool({ ...query, genres: mood.genres.join(separator) }));
+    await gather({ ...query, genres: mood.genres.join(separator) });
     if (found.size >= wanted) return [...found.values()];
   }
   // 两种都没凑够时，多抽几次自己挑。
@@ -180,10 +262,11 @@ function remember(items) {
 function cardOf(item) {
   const rating = Number(item.communityRating);
   const genres = Array.isArray(item.genres) ? item.genres.slice(0, 3).join(" / ") : "";
+  const minutes = item.type === "Movie" ? minutesOf(item) : 0;
   return {
     id: item.id,
     title: item.name || "未命名",
-    subtitle: [genres, item.overview || ""].filter(Boolean).join(" · ").slice(0, 80),
+    subtitle: [minutes ? minutes + " 分钟" : "", genres, item.overview || ""].filter(Boolean).join(" · ").slice(0, 80),
     poster: "",
     libraryItemId: item.id,
     open: "library",
@@ -204,6 +287,7 @@ function groupOf(kind) {
     filters: [
       ...actions.map((entry) => chip(entry, "手气")),
       ...MOODS.map((entry) => chip(entry, "心情")),
+      ...(kind.type === "Movie" && knowsLength ? LENGTHS.map((entry) => chip(entry, "片长")) : []),
       ...RATINGS.map((entry) => chip(entry, "评分")),
       ...ERAS.map((entry) => chip(entry, "年代")),
       chip({ id: "unseen", label: "没看过" }, "看过没"),
@@ -213,11 +297,13 @@ function groupOf(kind) {
 }
 
 function publish() {
-  const active = [choice.mood, choice.rating, choice.era, choice.seen]
+  const length = kindId === "movie" ? choice.length : "";
+  const active = [choice.mood, length, choice.rating, choice.era, choice.seen]
     .filter(Boolean)
     .map((id) => kindId + "-" + id);
   harbor.setLibrary({
-    groups: KINDS.map(groupOf),
+    groups: kindsHere().map(groupOf),
+    sourceSwitcher: librarySwitcher(),
     activeGroupId: kindId,
     activeFilterId: active[active.length - 1] || "",
     activeFilterIds: active,
@@ -243,6 +329,9 @@ async function draw(fresh) {
   errorText = "";
   publish();
   await ready;
+  if (libraries.length === 0) await loadLibraries();
+  if (seq !== drawSeq) return;
+  keepKind();
   const kind = KINDS.find((entry) => entry.id === kindId) || KINDS[0];
   try {
     const pool = await candidates(kind, choice, saved.count);
@@ -282,10 +371,11 @@ async function refreshHome() {
       items = saved.daily.ids.map((id) => byId.get(id)).filter(Boolean);
     }
     if (items.length === 0) {
-      const movies = KINDS[0];
+      if (libraries.length === 0) await loadLibraries();
+      const first = kindsHere()[0];
       const base = { mood: "", era: "", rating: "r7", seen: "unseen" };
-      let pool = await candidates(movies, base, saved.count);
-      if (pool.length < saved.count) pool = await candidates(movies, { ...base, rating: "" }, saved.count);
+      let pool = await candidates(first, base, saved.count);
+      if (pool.length < saved.count) pool = await candidates(first, { ...base, rating: "" }, saved.count);
       items = pickFrom(pool, saved.count, saved.recent);
       if (seq !== homeSeq) return;
       if (items.length > 0) {
@@ -339,7 +429,7 @@ async function replaceCard(id, block) {
 function settingsForm() {
   const blocked = saved.blocked.length;
   return {
-    description: "从自己的媒体库里抽影片，不访问外部网站。首页的推荐每天换一次。",
+    description: "从自己的媒体库里抽影片，不访问外部网站。首页的推荐每天换一次。在插件页右上角可以只选一个媒体库，首页也跟着变。",
     notice: blocked > 0 ? "有 " + blocked + " 部设成了不再推荐。" : "",
     fields: [
       { id: "count", type: "slider", label: "每次抽几部", min: 1, max: 10, step: 1, value: saved.count },
@@ -382,6 +472,26 @@ harbor.on("show", async (payload) => {
   // 回到这一页时留着刚才抽到的，从详情返回还能接着挑。
   if (batchIndex >= 0) publish();
   else void draw(true);
+  // 媒体库可能刚增减过，更新一下右上角的名单。
+  await ready;
+  const before = currentLibrary();
+  await loadLibraries();
+  if (before && !currentLibrary()) void draw(true);
+  else publish();
+});
+
+harbor.on("source", async (payload) => {
+  if (!payload || typeof payload.id !== "string") return;
+  const picked = payload.id === "all" ? null : libraries[Number(payload.id.slice(4))];
+  if (picked === undefined) return;
+  await ready;
+  saved.library = picked ? picked.id : "";
+  // 首页今天的推荐也跟着换成这个库的。
+  saved.daily = { day: "", ids: [] };
+  void save();
+  keepKind();
+  await draw(true);
+  void refreshHome();
 });
 
 harbor.on("filter", (payload) => {
@@ -417,6 +527,8 @@ harbor.on("filter", (payload) => {
     mood: pick(MOODS),
     era: pick(ERAS),
     rating: pick(RATINGS),
+    // 剧集没有片长这一组，切回电影时还用原来选的。
+    length: kindId === "movie" ? pick(LENGTHS) : choice.length,
     seen: ids.includes("seen") ? "seen" : "unseen",
   };
   void draw(true);

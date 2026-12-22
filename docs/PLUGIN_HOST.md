@@ -101,6 +101,7 @@ const text = await harbor.call(method, args);
 | 权限 | 能做什么 |
 | --- | --- |
 | `library.read` | 读媒体库，并用 `openItem` 打开一条的详情 |
+| `library.history` | 在媒体库条目上多给看到哪、播放次数和上次观看时间。要和 `library.read` 一起声明。Harbor 1.7.10 起可用 |
 | `library.write` | 改收藏、已看，以及播放列表。不能删除 |
 | `links.open` | 用系统打开一个地址。http 和 https 交给浏览器，其他协议交给登记了该协议的程序。不限于 `httpAllow` |
 | `http.get` | 读取 `httpAllow` 里的公网站点，或用户在设置里保存过的地址 |
@@ -141,6 +142,19 @@ const text = await harbor.call(method, args);
 | `overview` | 简介，最多 280 字 |
 | `genres` | 最多 8 个类型 |
 | `communityRating` | 有评分才有 |
+| `collectionType` | 媒体库的类型，只有 `getViews` 返回的媒体库才有，例如 `movies`、`tvshows`、`music`。电影和剧集混合的库没有这一项 |
+| `runtimeSec` | 片长，单位是秒。剧和季不一定有，有时是单集的平均长度 |
+| `seriesId` | 所属剧的媒体库 id，单集和季才有。可以直接交给 `getItem`、`getSeasons` |
+| `addedAt` | 加入媒体库的时间，例如 `2026-01-02T03:04:05.000Z` |
+| `officialRating` | 分级，例如 `PG-13`。原样来自服务器，最多 20 字 |
+| `tmdbId` / `imdbId` | 这一条自己的外部编号，都是字符串。`imdbId` 总是以 `tt` 开头 |
+| `positionSec` | 看到第几秒。需要 `library.history`，没有进度时不给 |
+| `playCount` | 播放次数。需要 `library.history` |
+| `lastPlayedAt` | 上次观看时间，格式和 `addedAt` 相同。需要 `library.history` |
+
+从 `collectionType` 往下的字段是 Harbor 1.7.10 加的，服务器没有这项数据时也不会出现，用之前先判断有没有。更早的 Harbor 不认识 `library.history`，会拒绝安装声明了它的插件。
+
+看到哪、播放次数和上次观看时间，只在用 `harbor.call` 读媒体库时给。`detail`、`cardMenu`、`detailAction` 和 `playback` 带的 `item` 里没有。都只是当前登录用户自己的记录。
 
 列表是 `{ items, total }`。`getViews` 和 `getLatest` 直接返回数组。
 
@@ -190,6 +204,8 @@ const text = await harbor.call(method, args);
 
 布尔值：`recursive`、`hasSubtitles`、`isHd`。`startIndex` 是 0–100000。`limit` 是 1–50。`minCommunityRating` 是数字。
 
+只在某个媒体库里找，就把 `getViews` 给的 `id` 当作 `parentId`，并带上 `recursive: true`。
+
 ```js
 const page = await harbor.call("getItems", {
   includeItemTypes: "Movie",
@@ -215,6 +231,7 @@ harbor.handle("getDetail", async ({ id }) => {
     year: 2026,
     overview: "简介",
     poster: "https://img.example.com/p.jpg",
+    backdrop: "https://img.example.com/wide.jpg",
     rating: "7.6",
     genres: ["剧情"],
     runtime: "107分钟",
@@ -240,6 +257,7 @@ harbor.handle("getDetail", async ({ id }) => {
 | `year` | 1888–2100，否则不显示 |
 | `overview` | 最多 2000 |
 | `poster` | 图片地址，见「图片」 |
+| `backdrop` | 可选，横图地址，规则和 `poster` 一样。深色主题下清晰地铺满详情页背景，建议宽 1280 以上。宽不到 640、或宽高比不到 1.3 的图不会清晰显示。没有合适的就依次试卡片的 `backdrop` 和海报，都不是横图时把海报模糊后当背景 |
 | `rating` | 最多 8 |
 | `genres` | 最多 8 项，每项 24 字 |
 | `runtime` | 最多 24。`107分钟` 会显示成 `1h 47m` |
@@ -253,9 +271,9 @@ harbor.handle("getDetail", async ({ id }) => {
 | `url` | 原页面，必须是 https，最长 500，不能带账号密码。播放按钮旁边会出现「原页面」，用系统浏览器打开 |
 | `playable` | 只有严格等于 `false` 才表示这条没有播放地址。不写时详情上仍有播放按钮 |
 
-分集的 `id` 规则和卡片 id 一样，不能重复。`title` 最多 80；没写标题但有 `index` 时，Harbor 显示「第N集」。`overview` 最多 280。`index` 从 1 到 9999。`season` 最多 16。多于一个季时，界面按季分开。分集可以在网格和列表之间切换，也可以按集数正序或倒序。网格或列表的选择和 Harbor 剧集详情是同一份。点某一集会用这一集的 `id` 调 `getPlayInfo`。分集也可以写 `playable: false`，这时不显示这一集的播放按钮。不写时仍可播放。分集不能收藏。
+分集的 `id` 规则和卡片 id 一样，不能重复。`title` 最多 80；没写标题但有 `index` 时，Harbor 显示「第N集」。`overview` 最多 280。`index` 从 1 到 9999。`season` 最多 16。多于一个季时，界面按季分开，先打开「播放」会播的那一集所在的季。分集都不能播放时，打开最近标记过的季。分集可以在网格和列表之间切换，也可以按集数正序或倒序。网格或列表的选择和 Harbor 剧集详情是同一份。点某一集会用这一集的 `id` 调 `getPlayInfo`。分集也可以写 `playable: false`，这时不显示这一集的播放按钮。不写时仍可播放。分集不能收藏。
 
-可播放的分集多于一集时，播放器可以上一集、下一集，也能打开剧集列表，播完会自动播下一集。每一集都会再调一次 `getPlayInfo`。分集写了不同的 `season`，并且整份列表里不止一个季名时，播放器只连播当前这一季，剧集列表里可以改选别的季。点详情上的播放、而不是某一集时，从还没看完的一集开始；没有的话从第一集可播放的开始。只有一集可播放时，按单条影片播放。
+可播放的分集多于一集时，播放器可以上一集、下一集，也能打开剧集列表，播完会自动播下一集。每一集都会再调一次 `getPlayInfo`。分集写了不同的 `season`，并且整份列表里不止一个季名时，播放器只连播当前这一季，剧集列表里可以改选别的季。点详情上的播放、而不是某一集时，从最近没看完的一集继续；最近那一集已经看完时，接着播下一集可播放的，一季看完接下一季；都看完了，或者还没看过，从第一集可播放的开始。前后按 `index` 和季名里的数字排，分集倒序给也可以。按钮会写出要播的季名和集数，例如「继续播放 第 5 集」「播放 第 6 集」。只有一集可播放时，按单条影片播放。
 
 相册的 `url` 必须是可用图片。`caption` 最多 40。相册在演职员下面。没有 `photos` 就不显示相册，没有 `episodeList` 就不显示分集。
 
@@ -380,7 +398,7 @@ harbor.handle("getDownloadInfo", async ({ id }) => {
 | 事件 | 什么时候 | 内容 |
 | --- | --- | --- |
 | `show` | 打开插件列表，或插件配置弹窗出现时 | `{ slot: "page" }` 或 `{ slot: "settings" }` |
-| `filter` | 用户点了筛选、换了分组、在列表搜索框里停了大约 300 毫秒、改了排序，或翻了页 | `{ id, ids, groupId, query, sortId, order, page, reason }`。`id` 是这次点中的筛选，换组时用那一组的第一个筛选。`ids` 是当前选中的全部筛选。分组没写 `pick` 时，`ids` 只有这一个。`groupId` 是这个筛选项所在的分组，没有分组时是空字符串。`query` 是关键字，这一组不显示搜索框时是空字符串。`sortId` 是当前排序，没有排序时是空字符串。`order` 是 `asc` 或 `desc`。筛选、搜索和排序时 `page` 是 1，翻页时是目标页。`reason` 说明这次为什么触发：`filter` 是点了筛选项，`group` 是换了分组，`search` 是搜索框停了大约 300 毫秒，`sort` 是改了排序，`page` 是翻页 |
+| `filter` | 用户点了筛选、换了分组、在列表搜索框里停了大约 300 毫秒、改了排序，或翻了页 | `{ id, ids, groupId, query, sortId, order, page, reason }`。`id` 是这次点中的筛选，换组时用那一组的第一个筛选。`ids` 是当前选中的全部筛选。分组没写 `pick` 时，`ids` 只有这一个。`groupId` 是这个筛选项所在的分组，没有分组时是空字符串。`query` 是关键字，这一组不显示搜索框时是空字符串。`sortId` 是当前排序，没有排序时是空字符串。`order` 是 `asc` 或 `desc`。筛选、搜索和排序时 `page` 是 1，翻页时是目标页。`reason` 说明这次为什么触发：`filter` 是点了筛选项，`group` 是换了分组，`search` 是搜索框停了大约 300 毫秒，`sort` 是改了排序，`page` 是翻页，或者加载失败后点了「重试」 |
 | `source` | 用户在列表顶部换了来源 | `{ id }`。见 `sourceSwitcher` |
 | `view` | 切换海报、横图、列表 | `{ id }`：`poster`、`thumb` 或 `list` |
 | `home` | 应用打开大约 20 秒后，以及之后大约每 15 分钟 | `{}`。用来刷新首页那几行。只发给有 `ui.page` 的插件 |
@@ -388,7 +406,7 @@ harbor.handle("getDownloadInfo", async ({ id }) => {
 | `detailAction` | 用户点了详情页上的插件按钮 | `{ actionId, item, values? }`。媒体库详情上 `item` 是媒体库条目，插件自己的详情上 `item` 是插件条目。这项写了 `form` 或 `dynamic: true` 时，用户确定后才发，`values` 是表单字段。都没写时点了就发，没有 `values` |
 | `cardMenu` | 用户点了右键里的插件项 | `{ actionId, item, values? }`。规则和 `detailAction` 一样。写了 `form` 或 `dynamic: true` 时先弹表单，确定后 `values` 才带上；都没写则点了直接发 |
 | `settings` | 用户提交了设置 | `{ values }`，键是字段 id |
-| `playback` | 播放开始、暂停或结束 | `{ phase, positionSec, item, pluginId? }`。`phase` 是 `start`、`pause` 或 `end`。媒体库播放没有 `pluginId`。插件自己的地址播放时带 `pluginId`，`item.id` 是这个插件给出的卡片或分集 id |
+| `playback` | 播放开始、暂停或结束 | `{ phase, positionSec, item, finished?, pluginId? }`。`phase` 是 `start`、`pause` 或 `end`。`finished` 只在 `end` 时有。媒体库播放没有 `pluginId`。插件自己的地址播放时带 `pluginId`，`item.id` 是这个插件给出的卡片或分集 id |
 
 `show` 不会带 `home`。首页那几行要在脚本启动时自己 `setHome`，也可以监听 `home` 后再 `setHome`。`show` 里只处理 `"page"` 和 `"settings"`。其他值直接返回，不要当成打开了列表又去刷新。
 
@@ -417,7 +435,7 @@ harbor.on("playback", (payload) => {
 });
 ```
 
-媒体库里的影片也会发。这时没有 `pluginId`，`item.id` 是媒体库 id。`item` 里还会有 `name`、`type`。有的话还有 `originalTitle`、`year`、`seriesName`、`seasonNumber`、`episodeNumber`、`overview`、`genres`、`communityRating`、`favorite`、`played`。`overview` 最长 280，`genres` 最多 8 个。
+媒体库里的影片也会发。这时没有 `pluginId`，`item.id` 是媒体库 id。`item` 里还会有 `name`、`type`。有的话还有 `originalTitle`、`year`、`seriesName`、`seasonNumber`、`episodeNumber`、`overview`、`genres`、`communityRating`、`favorite`、`played`，以及 `runtimeSec`、`seriesId`、`addedAt`、`officialRating`。`overview` 最长 280，`genres` 最多 8 个。电影还有 `tmdbId` 和 `imdbId`；单集不给，要用就拿 `item.id` 去 `getItem`。
 
 插件自己的地址同样会发。这时带 `pluginId`，值是清单里的 id。`item.id` 改成这个插件给出的卡片或分集 id，不是 Harbor 内部拼出来的播放 id。单集的 `type` 是 `Episode`，可以有 `seriesName` 和 `episodeNumber`。没有排进剧集列表的单条影片，`type` 是 `Movie`。
 
@@ -426,6 +444,7 @@ harbor.on("playback", (payload) => {
 - 地址打开成功后发 `start`，`positionSec` 是开始播放的位置。从上次进度继续时，这个数就是续播位置，不是 0。
 - 用户暂停发 `pause`。再继续播放发一次新的 `start`，不是另一个事件名。
 - 关掉播放器发 `end`。开始播另一条之前，也会先给上一条发 `end`。换线路会先结束当前这条，新地址打开后再发 `start`。
+- `end` 带 `finished`（Harbor 1.7.10 起）。自然播完、在片尾提示里进了下一集，或者停在片长的 90% 以后，是 `true`。没到 90% 就关掉或换集、播放失败和直播是 `false`。
 - 直播也会发。进度对直播没有拖动意义，但 `positionSec` 仍是当时的播放时间。
 - 还没打开成功就失败，不会发 `start`。
 
@@ -578,9 +597,9 @@ harbor.setLibrary({
 
 还可以只给 `itemIds: ["媒体库id"]`，不给 `items`。每个合法 id 会变成一张卡片，点击打开媒体库详情。新插件用 `items`，把 `open` 写清楚。
 
-`status` 是 `loading`、`ready` 或 `error`，不写就是 `ready`。`error` 最长 200。`loading` 时插件页面盖一层加载动画，筛选、搜索、排序、翻页和卡片都不能点。左侧导航不受影响，可以切走。还没有卡片时，这层下面仍是骨架屏。`error` 显示「没有内容」。`ready` 但没有卡片时，有搜索词显示「没有找到相关条目」，否则显示「没有可打开的条目」。
+`status` 是 `loading`、`ready` 或 `error`，不写就是 `ready`。`error` 最长 200。`loading` 时卡片和翻页不能点：已有卡片会变淡，还没有卡片时是骨架屏。搜索框、筛选、排序、视图和来源仍然可用，所以上一次请求还没回来时，可能又收到新的 `filter`。每次请求记一个序号，只采用最后一次的结果，写法见文末的例子。`error` 显示「没有加载出内容」和「重试」。用户点「重试」时，Harbor 按当前的筛选、关键字、排序和页码再发一次 `filter`，`reason` 是 `page`，`page` 是当前页。所以 `status` 是 `error` 时，条件没变也要重新请求。`ready` 但没有卡片时，有搜索词显示「没有找到相关条目」，否则显示「没有可打开的条目」。
 
-`error` 时可以再写 `action: "settings"`。这时「没有内容」下面有「打开设置」，点开的是这个插件自己的设置。其他状态写了 `action` 会被丢掉。
+`error` 时可以再写 `action: "settings"`。这时「重试」旁边有「打开设置」，点开的是这个插件自己的设置。其他状态写了 `action` 会被丢掉。
 
 `sourceSwitcher` 出现在页面标题右侧，用来切换片源。`options` 至少 2 项、最多 32 项。`id` 和筛选一样，`label` 最长 24。不足两项、id 重复或不合格的项会被丢掉。`activeId` 必须是其中一项，否则用第一项。用户选了另一项时 Harbor 发 `source`，内容是 `{ id }`。Harbor 不重新加载列表，由插件自己处理。
 
@@ -588,10 +607,10 @@ harbor.setLibrary({
 
 - 有 `sorts` 才有排序。`sortOrder` 不写就是 `desc`。用户一切换，Harbor 发 `filter`，`reason` 是 `sort`，`sortId` 和 `order` 是新的排序，`page` 回到 1。Harbor 不替你重排，你自己决定要不要重新请求。
 - `searchable: true` 才有搜索框。没写 `search` 的分组跟着 `searchScope`：不写是 `shared`，这些分组共用一个关键字，换组不清空；写成 `group` 时，每个没写 `search` 的分组记住自己的关键字。写了 `search` 的分组按这个名字分组，可以让其中两组共用、另一组单独一份。换到不显示搜索框的分组时，这次 `filter` 里的 `query` 是空字符串。输入停大约 300 毫秒后也发 `filter`，`reason` 是 `search`，`page` 回到 1。
-- `views` 里至少两种才有视图切换。只能是 `poster`、`thumb`、`list`。横图用 `backdrop`；没有横图就在宽卡片里用 `poster`。
+- `views` 里至少两种才有视图切换。只能是 `poster`、`thumb`、`list`。横图用 `backdrop`；没有横图就在宽卡片里用 `poster`。Harbor 在本机记住用户给每个插件选的视图，移除插件时清掉。
 - `pageSize` 大于 0，并且能算出多于 1 页，或者当前不是第 1 页，或者 `hasMore` 为 true，才有翻页。写了 `total` 并且总页数大于 1 时，显示页码按钮，也可以输入页码后跳转。没有 `total` 时仍是上一页和下一页。用户翻页时 Harbor 发 `filter`，`reason` 是 `page`，`page` 是目标页，其余字段仍是当前筛选、分组、关键字和排序。点筛选项时 `reason` 是 `filter`，换分组时是 `group`。`page`、`pageSize` 和 `total` 不设上限，只要是有限的非负整数。不写 `hasMore` 时，Harbor 用 `total > page * pageSize` 来判断还有没有下一页。
 
-评分在海报左下角。海报和横图的标题下面是年份。`subtitle` 只在列表里显示，写了就占标题下面那一行，没写才显示年份。`badge` 在右上角，多条时从上往下排。`open` 为 `library` 时，左上角有「媒体库」。卡片海报右下角有收藏按钮。没有海报时是空占位；还能播放时，鼠标放上去仍然有播放按钮。
+评分在海报左下角。海报和横图的标题下面是年份。`subtitle` 只在列表里显示，写了就占标题下面那一行，没写才显示年份。`badge` 在右上角，多条时从上往下排。`open` 为 `library` 时，左上角有「媒体库」。卡片海报右下角有收藏按钮。`open` 为 `library` 又没写 `poster` 时，显示媒体库里这一条自己的海报，横图视图用它的背景图，首页那几行也一样。其他情况没有海报就是空占位；还能播放时，鼠标放上去仍然有播放按钮。
 
 ## 右键
 
@@ -824,7 +843,7 @@ harbor.on("settings", async (payload) => {
 
 ## 图片
 
-卡片的 `poster`、`backdrop`，详情的 `poster`，演职员和分集的 `poster`，相册的 `url`，都用同一种地址：
+卡片的 `poster`、`backdrop`，详情的 `poster`、`backdrop`，演职员和分集的 `poster`，相册的 `url`，都用同一种地址：
 
 - https 或 http，最长 500，不能带用户名和密码。http 图片只在用户保存过的那台机器上由 Harbor 代为请求后显示。
 - 或者插件自己解开后的内联图片：`data:image/png;base64,...`、`jpeg`、`webp`、`gif`。整段最长 400000 个字符。
@@ -891,6 +910,7 @@ const play = await harbor.call("httpGet", {
 
 ```js
 let page = 1;
+let requestSeq = 0;
 
 function publish(items, status, error) {
   harbor.setLibrary({
@@ -911,11 +931,13 @@ function publish(items, status, error) {
 }
 
 async function load(filterId) {
+  const seq = ++requestSeq;
   publish([], "loading", "");
   try {
     const text = await harbor.call("httpGet", {
       url: "https://api.example.com/list?tag=" + encodeURIComponent(filterId) + "&page=" + page,
     });
+    if (seq !== requestSeq) return;
     const data = JSON.parse(text);
     publish(
       (data.items || []).map((item) => ({
@@ -930,6 +952,7 @@ async function load(filterId) {
       "",
     );
   } catch (error) {
+    if (seq !== requestSeq) return;
     publish([], "error", error && error.message ? error.message : "加载失败");
   }
 }
