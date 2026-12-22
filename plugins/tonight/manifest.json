@@ -1,0 +1,9 @@
+{
+  "id": "tonight",
+  "name": "今晚看什么",
+  "version": "1.0.0",
+  "entry": "index.js",
+  "author": "envyafish",
+  "description": "不知道看什么时，按心情从自己的媒体库里抽几部还没看过的影片，不满意就换一批。首页每天推荐几部。只读媒体库，不访问外部网站。",
+  "permissions": ["library.read", "ui.sidebar", "ui.page", "ui.cardMenu", "ui.settings"]
+}
