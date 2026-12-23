@@ -1,0 +1,21 @@
+{
+  "id": "douban",
+  "name": "豆瓣",
+  "version": "1.3.0",
+  "entry": "index.js",
+  "author": "envyafish",
+  "description": "把豆瓣电影和剧集榜单显示成卡片，可以搜索、排序和翻页。库里有的打开媒体库详情，没有的向豆瓣要简介。卡片和详情里可以按公共参数订阅到 MoviePilot。",
+  "httpAllow": ["movie.douban.com", "m.douban.com", "doubanio.com"],
+  "permissions": [
+    "library.read",
+    "links.open",
+    "http.get",
+    "http.post",
+    "ui.sidebar",
+    "ui.page",
+    "ui.detail",
+    "ui.cardMenu",
+    "playback.events"
+  ],
+  "sharedParams": ["moviepilotOrigin", "moviepilotKey"]
+}

@@ -27,7 +27,7 @@ Harbor 可以安装本地前端插件。插件是一个文件夹，里面有一�
 
 更新会留下开关、插件自己保存的数据、本地收藏，以及用户在设置里保存过的地址。移除插件会删掉它保存的数据，也会清掉这些收藏，并忘掉这个文件夹或链接。
 
-插件页有「已安装」「插件市场」和「管理市场」三个页签。官方市场是 `envyafish/Harbor-Plugin-Market`，不能移除。在「管理市场」里还可以再加最多 8 个市场：GitHub 仓库写成 `owner/repo`，或粘贴仓库页面，例如 `https://github.com/owner/repo`。Harbor 读取仓库根目录的 `catalog.json`，先看 `main`，没有再看 `master`。也可以直接填这份清单的 https 地址。打开插件页时读取各市场。某个市场打不开，只这一份失败。
+插件页有「已安装」「插件市场」和「管理市场」三个页签。「已安装」和「插件市场」可以搜索，按名称、作者、简介和插件 id 匹配，也可以按作者筛选。官方市场是 `envyafish/Harbor-Plugin-Market`，不能移除。在「管理市场」里还可以再加最多 8 个市场：GitHub 仓库写成 `owner/repo`，或粘贴仓库页面，例如 `https://github.com/owner/repo`。Harbor 读取仓库根目录的 `catalog.json`，先看 `main`，没有再看 `master`。GitHub 市场按仓库当前提交读取清单和插件文件，避免读到旧缓存。也可以直接填这份清单的 https 地址。打开插件页时读取各市场，插件页开着时还会再查。应用开着时也会定期再查已安装插件有没有新版本。某个市场打不开，只这一份失败。
 
 市场清单里每一条有 `id`、`name`、`version`、`author`、`description`、`path`。`path` 是仓库里的插件文件夹。安装时只下载这个文件夹的 `manifest.json` 和入口脚本。这几项必须和清单一致，`author` 不能空，否则不安装。同一个 `id` 已经装过时，只有市场版本更高才覆盖。装完默认关闭。已安装的插件如果来自这个市场，版本更高时卡片上标「可更新」。没有记下安装来源、而某个市场里有同一个 id 且版本更高时，也标「可更新」，之后就从这份市场更新。从文件夹或单条链接安装的插件，仍按原来的来源更新。
 
@@ -64,8 +64,9 @@ my-plugin/
 | `entry` | 相对路径，默认 `index.js`，必须以 `.js` 结尾，最长 80。不能是绝对路径，也不能以 `.` 开头 |
 | `permissions` | 至少一项，只能用下面「权限」表里的名字 |
 | `httpAllow` | 最多 16 个公网域名。声明了 `http.get` 就必须写；没声明就必须是空的，或者不写 |
+| `sharedParams` | 可省略。最多 16 个公共参数名。名字 1–32 个字符，只含字母、数字、下划线和短横线。见「公共参数」 |
 
-`httpAllow` 里的主机至少要有两段，例如 `api.example.com`。不能写 IP、`localhost`、`.local`。Harbor 会转成小写。只声明 `http.post`、`http.put` 或 `http.delete` 时，`httpAllow` 留空。内网地址不写在这里，由用户在设置的 `origin` 字段里保存。
+`httpAllow` 里的主机至少要有两段，例如 `api.example.com`。不能写 IP、`localhost`、`.local`。Harbor 会转成小写。只声明 `http.post`、`http.put` 或 `http.delete` 时，`httpAllow` 留空。内网地址不写在这里，由用户在设置的 `origin` 字段里保存，或者写进公共参数里的地址。
 
 清单最大 16KB。脚本最大 256KB，必须是 UTF-8。
 
@@ -104,8 +105,8 @@ const text = await harbor.call(method, args);
 | `library.history` | 在媒体库条目上多给看到哪、播放次数和上次观看时间。要和 `library.read` 一起声明。Harbor 1.7.10 起可用 |
 | `library.write` | 改收藏、已看，以及播放列表。不能删除 |
 | `links.open` | 用系统打开一个地址。http 和 https 交给浏览器，其他协议交给登记了该协议的程序。不限于 `httpAllow` |
-| `http.get` | 读取 `httpAllow` 里的公网站点，或用户在设置里保存过的地址 |
-| `http.post` | 向 `httpAllow` 里的公网站点，或用户在设置里保存过的地址，提交一段文本 |
+| `http.get` | 读取 `httpAllow` 里的公网站点，或用户在设置里保存过的地址，以及这个插件声明过的公共参数地址 |
+| `http.post` | 向 `httpAllow` 里的公网站点，或用户在设置里保存过的地址，以及这个插件声明过的公共参数地址，提交一段文本 |
 | `http.put` | 向这些地址提交更新，规则和 `http.post` 相同 |
 | `http.delete` | 删除这些地址上的资源。可以不带正文 |
 | `ui.sidebar` | 在侧栏「插件」一组里放一个入口 |
@@ -122,7 +123,7 @@ const text = await harbor.call(method, args);
 
 ## 向 Harbor 要数据
 
-`await harbor.call(方法, 参数)`。没有权限，或者方法不存在，错误是「权限不足」。参数不对是「参数无效」。`storageGet`、`storageSet`、`notify`、`favorites` 和 `favoriteSet` 不用额外权限。
+`await harbor.call(方法, 参数)`。没有权限，或者方法不存在，错误是「权限不足」。参数不对是「参数无效」。`storageGet`、`storageSet`、`sharedGet`、`notify`、`favorites` 和 `favoriteSet` 不用额外权限。
 
 媒体库条目是一个普通对象，不是完整的服务器数据。没有图片地址、没有 token、没有播放地址。
 
@@ -191,6 +192,7 @@ const text = await harbor.call(method, args);
 | `notify` | 无 | `{ message, level }`。`message` 最长 80。`level` 是 `success` 或 `error`，省略是 `success`。Harbor 弹出一条提示 |
 | `storageGet` | 无 | 无。还没存过时得到 `null` |
 | `storageSet` | 无 | `{ value }`。序列化后最长 32000 个字符。不能用来添加收藏 |
+| `sharedGet` | 无 | 无。返回这个插件声明过的公共参数，见「公共参数」 |
 | `favorites` | 无 | 无。返回 `{ items }`，只含这个插件自己的本地收藏 |
 | `favoriteSet` | 无 | `{ id, on, title, poster, year, libraryItemId }`。`on: true` 加入收藏，`on: false` 取消。见「本地收藏」 |
 
@@ -308,7 +310,7 @@ harbor.handle("getPlayInfo", async () => {
 
 - http 或 https，最长 65536，不能有用户名、密码。可以带端口，例如 `http://live.example.com:8080/a.m3u8`。签名链接经常超过 2000，不要在插件里按 2000 字拒绝
 - 主机名等于 `httpAllow` 里的某一项，或者是它的子域名。名单是 `example.com` 时，`cdn.example.com` 可以播放
-- 或者协议、主机和端口与用户在设置里保存过的 `origin` 相同。保存了 `http://192.168.1.10:8080`，就可以播放 `http://192.168.1.10:8080/a.m3u8`。换端口、换协议，或者没保存过的 IP 和 `localhost`，仍然拒绝。链路本地地址 `169.254.*.*` 保存不下来，也不能播放
+- 或者协议、主机和端口与用户在设置里保存过的 `origin` 相同，或者与这个插件声明过的公共参数地址相同。保存了 `http://192.168.1.10:8080`，就可以播放 `http://192.168.1.10:8080/a.m3u8`。换端口、换协议，或者没保存过的 IP 和 `localhost`，仍然拒绝。链路本地地址 `169.254.*.*` 保存不下来，也不能播放
 
 Harbor 只检查 `getPlayInfo` 返回的这个地址。播放器接着拉分片、跟随跳转时，不再用这套站点名单拦截。
 
@@ -368,7 +370,7 @@ harbor.handle("getDownloadInfo", async ({ id }) => {
 });
 ```
 
-`url` 的站点和 `getPlayInfo` 相同，必须是 http 或 https 的视频文件直链，例如 mp4、mkv，最长 65536。`.m3u8`、`.mpd` 和 `live: true` 不会下载，这条会记成失败。没有地址就抛错，例如 `throw new Error("没有下载地址")`。`headers` 的规则和播放地址相同。
+`url` 的站点和 `getPlayInfo` 相同，必须是 http 或 https，最长 65536。可以是 mp4、mkv 这类视频文件直链，也可以是点播 `.m3u8`。Harbor 会拉取 HLS 分片，解开 AES-128 后存成 `.ts`。`.mpd` 和 `live: true` 不会下载，这条会记成失败。没有地址就抛错，例如 `throw new Error("没有下载地址")`。`headers` 的规则和播放地址相同。
 
 用户在设置 → 存储里指定一个总目录。Harbor 自己决定里面怎么放：
 
@@ -385,7 +387,7 @@ harbor.handle("getDownloadInfo", async ({ id }) => {
 
 视频保存之后，Harbor 按 Emby 的习惯写上 nfo，里面是详情里的标题、简介、年份、类型和演职员。详情里有能用的海报时才保存图片：影片用同名 `-poster`，剧用 `poster.jpg`，分集用同名 `-thumb`。没有海报就只写 nfo。已经存在的 nfo 和海报不会覆盖。
 
-侧栏「其他」里有「下载」，可以看进度、失败原因、重试、删除记录，也可以打开文件所在的文件夹。详情页按这条记录标出对应的影片或分集：已下载是绿色，下载中是琥珀色，失败是红色。删除记录不会删掉已经下好的文件，标记也会消失，下次播放不再认它，会改回在线地址。
+侧栏「其他」里有「下载」，可以看进度、失败原因、重试、删除记录，也可以打开文件所在的文件夹。详情页按这条记录标出对应的影片或分集：已下载是绿色圆点，下载中是琥珀色圆点，失败是红色圆点。删除记录不会删掉已经下好的文件，标记也会消失，下次播放不再认它，会改回在线地址。
 
 同一条内容已经下载完成，并且文件还在时，下次播放直接用本地文件，不再调用 `getPlayInfo`。文件被挪走或删掉之后，再改回在线播放。
 
@@ -831,7 +833,7 @@ harbor.setSettings({
 - `checks` 是多选，选项规则和 `select` 一样。`value` 是已选 id 的数组。不在选项里的丢掉，重复的只留一个，空数组表示都没选。设置里一点就提交。没有合法选项的字段不会出现。
 - `slider` 的 `min` 和 `max` 在 -1000000 到 1000000 之间，并且 `max` 必须大于 `min`。`step` 最小 0.001。松手后提交。值会被限制在 `min` 和 `max` 之间。
 
-每次提交都是 `settings` 事件，`values` 里有全部字段的当前值，不只是刚改的那一个。插件自己检查，再 `storageSet` 存起来。Harbor 不替插件保存设置。
+每次提交都是 `settings` 事件，`values` 里有全部字段的当前值，不只是刚改的那一个。插件自己检查，再 `storageSet` 存起来。Harbor 不替插件保存设置。多个插件要用同一份地址或密钥时，用「公共参数」，不要让用户在每个插件里各填一遍。
 
 ```js
 harbor.on("settings", async (payload) => {
@@ -840,6 +842,28 @@ harbor.on("settings", async (payload) => {
   await harbor.call("storageSet", { value: values });
 });
 ```
+
+## 公共参数
+
+用户在插件页的「公共参数」里自己添加。每项有参数名、显示名、类型和值。类型是文本、地址或密钥。参数名 1–32 个字符，只含字母、数字、下划线和短横线。最多 32 项。文本和密钥最长 200。地址的规则和设置里的 `origin` 相同，只含协议、主机和端口。
+
+插件要在清单里声明自己读取哪些名字：
+
+```json
+"sharedParams": ["moviepilotOrigin", "moviepilotKey"]
+```
+
+安装后，已安装卡片上会标「未配置」。打开插件时，缺的参数名会单独标出来，可以点「创建并填写」按这些名字建好空参数。插件只能读自己声明过的项，读不到别的公共参数，也不能改它们。
+
+```js
+const shared = await harbor.call("sharedGet");
+const origin = typeof shared.moviepilotOrigin === "string" ? shared.moviepilotOrigin : "";
+const apiKey = typeof shared.moviepilotKey === "string" ? shared.moviepilotKey : "";
+```
+
+`sharedGet` 返回一个对象，键是声明过的参数名。用户还没添加、或值是空的，对应的值是空字符串。没有声明 `sharedParams` 时得到空对象。Harbor 只提供这些值。用公共参数、用插件自己的设置，或者按什么顺序组合，由插件自己决定。
+
+某项是地址，并且已经保存了合法值时，声明了这项的插件可以直接请求这个地址，不必再在自己的设置里保存一次。这项不是地址，或者还是空的，就不会因此多出可访问的主机。
 
 ## 图片
 
@@ -857,7 +881,7 @@ harbor.on("settings", async (payload) => {
 `harbor.call("httpGet", { url, headers, responseType, includeHeaders, timeoutMs })`：
 
 - `http` 或 `https`，最长 2000，可以带端口。不能在地址里写用户名和密码。
-- 公网域名要等于 `httpAllow` 的某一项，或者是它的子域名。用户在设置里保存过的地址同样可以读取，包括内网 IPv4、`127.0.0.1` 和 `localhost`。没保存过的 IP 仍然拒绝。已保存的地址也可以作为播放地址，见 `getPlayInfo`。
+- 公网域名要等于 `httpAllow` 的某一项，或者是它的子域名。用户在设置里保存过的地址，以及这个插件声明过的公共参数地址，同样可以读取，包括内网 IPv4、`127.0.0.1` 和 `localhost`。没保存过的 IP 仍然拒绝。已保存的地址也可以作为播放地址，见 `getPlayInfo`。
 - `headers` 可省略。最多 8 个，名字只能是字母、数字和连字符，值最长 4096，不能换行。超长的头会被丢掉，不会报错。`Host`、`Content-Length`、`Transfer-Encoding`、`Connection`、`Keep-Alive`、`Upgrade`、`Trailer`、`TE`、`Proxy-Connection`、`Proxy-Authorization`、`Range` 会被丢掉。
 - `responseType` 可省略，默认 `text`。`text` 要求正文是 UTF-8，否则是「响应不是文本」。`base64` 把原始字节编成标准 Base64 字符串返回。5MB 限制的是原始字节，不是编码后的字符串。
 - `includeHeaders` 可省略，默认 `false`。`false` 时只返回正文。`true` 时返回 `{ status, headers, body }`。`headers` 只保留 `content-type`、`etag`、`last-modified` 和 `set-cookie`。`set-cookie` 是字符串数组，最多 8 条。这时非成功状态也返回这份对象，不再报「请求失败」。`body` 仍按 `responseType` 编码。
@@ -885,7 +909,7 @@ const text = await harbor.call("httpPost", {
 });
 ```
 
-密钥由插件自己 `storageSet`。不要写进地址。
+密钥由插件自己 `storageSet`，或者读用户填好的公共参数。不要写进地址。
 
 ```js
 const text = await harbor.call("httpGet", {
@@ -988,4 +1012,4 @@ harbor.register({
 void load("hot");
 ```
 
-有播放地址时，把 `getPlayInfo` 改成返回 `{ url, headers }`。`headers` 可以不写。是直播就再加 `live: true`。主机名要等于 `httpAllow` 里的某一项，或者是它的子域名。不是直播时，Harbor 会在本机记住播放进度。要让用户下载到本地，清单里加上 `download`，并实现 `getDownloadInfo`，返回和播放一样的直链。
+有播放地址时，把 `getPlayInfo` 改成返回 `{ url, headers }`。`headers` 可以不写。是直播就再加 `live: true`。主机名要等于 `httpAllow` 里的某一项，或者是它的子域名。不是直播时，Harbor 会在本机记住播放进度。要让用户下载到本地，清单里加上 `download`，并实现 `getDownloadInfo`，返回和播放一样的地址。直链和点播 HLS 都可以。

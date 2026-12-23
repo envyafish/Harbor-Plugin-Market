@@ -1,0 +1,20 @@
+{
+  "id": "bangumi",
+  "name": "当季新番",
+  "version": "1.1.0",
+  "entry": "index.js",
+  "author": "envyafish",
+  "description": "按 Bangumi 排名浏览动画。先选年份看全年，再选月份只看那一个月。库里已有的条目会打开媒体库。卡片和详情里可以按公共参数订阅到 MoviePilot。",
+  "httpAllow": ["api.bgm.tv", "lain.bgm.tv"],
+  "permissions": [
+    "library.read",
+    "links.open",
+    "http.get",
+    "http.post",
+    "ui.sidebar",
+    "ui.page",
+    "ui.detail",
+    "ui.cardMenu"
+  ],
+  "sharedParams": ["moviepilotOrigin", "moviepilotKey"]
+}
