@@ -5,7 +5,7 @@
       "id": "tmdb",
       "name": "TMDB",
       "version": "1.2.2",
-      "author": "oreki",
+      "author": "envyafish",
       "description": "把 TMDB 的电影和剧集浏览成媒体库：分类、搜索、翻页、海报和分季分集。需要 API Key。库里有的会标成在库，并打开媒体库详情。电影和剧集分开订阅 MoviePilot。没有播放地址。",
       "path": "plugins/tmdb"
     },
@@ -13,7 +13,7 @@
       "id": "happycapy-hongguo",
       "name": "红果短剧 · Happy Capy",
       "version": "1.1.4",
-      "author": "happycapy",
+      "author": "envyafish",
       "description": "连接 Happy Capy 的「红果短剧」。内网优先，也可手动使用 HTTPS 反代。列表可以翻页，详情可以下载。",
       "path": "plugins/happycapy-hongguo"
     },

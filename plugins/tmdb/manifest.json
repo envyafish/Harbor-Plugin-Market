@@ -3,7 +3,7 @@
   "name": "TMDB",
   "version": "1.2.2",
   "entry": "index.js",
-  "author": "oreki",
+  "author": "envyafish",
   "description": "把 TMDB 的电影和剧集浏览成媒体库：分类、搜索、翻页、海报和分季分集。需要 API Key。库里有的会标成在库，并打开媒体库详情。电影和剧集分开订阅 MoviePilot。没有播放地址。",
   "httpAllow": ["api.themoviedb.org", "image.tmdb.org"],
   "permissions": [
