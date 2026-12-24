@@ -6,12 +6,6 @@ const CONFIG = {"id":"hongguo","title":"红果短剧","icon":"clapperboard","cat
   "use strict";
 
   const { id, title, icon, categories, placeholder } = CONFIG;
-  const ROUTES = [
-    { id: "auto", label: "内网优先" },
-    { id: "lan", label: "仅内网" },
-    { id: "domain", label: "仅域名" },
-  ];
-  const settings = { lan: "", domain: "", route: "auto" };
   const state = { filter: "home", query: "", page: 1, ticket: 0, pager: null };
   const entries = new Map();
   const aliases = new Map();
@@ -19,8 +13,9 @@ const CONFIG = {"id":"hongguo","title":"红果短剧","icon":"clapperboard","cat
   const detailCache = new Map();
   const coverCache = new Map();
   let storageWrite = Promise.resolve();
-  let connectedOrigin = "";
   let shown = false;
+  let shared = { domain: "", token: "" };
+  let reading;
 
   const clean = (x, length) => String(x ?? "").replace(/[\x00-\x1F\x7F]/g, " ").trim().slice(0, length);
   const positive = (x) => Number.isSafeInteger(Number(x)) && Number(x) > 0 ? Number(x) : 0;
@@ -48,19 +43,29 @@ const CONFIG = {"id":"hongguo","title":"红果短剧","icon":"clapperboard","cat
   }
 
   async function request(url, options = {}) {
+    const target = webUrl(url);
+    const api = target && target.origin === shared.domain && target.pathname.startsWith("/api/v1/");
+    const token = api ? shared.token : "";
     const response = await harbor.call("httpGet", {
       url,
-      headers: options.headers,
+      headers: token ? { ...options.headers, "X-Token": token } : options.headers,
       responseType: options.binary ? "base64" : "text",
       includeHeaders: true,
       timeoutMs: options.timeout || 10000,
     });
     if (response.status < 200 || response.status >= 300) {
+      if ((response.status === 401 || response.status === 403) && target &&
+          target.origin === shared.domain && target.pathname.startsWith("/api/v1/")) {
+        const denied = new Error("Happy Capy 拒绝访问（HTTP " + response.status + "），请检查公共参数中的 happycapyDomain、happycapyToken 和访问权限");
+        denied.status = response.status;
+        throw denied;
+      }
       let detail = "";
       if (!options.binary) {
         try {
           const body = JSON.parse(response.body);
-          detail = clean(body.detail || body.error, 120);
+          const message = String(body.detail || body.error || "");
+          detail = clean(token ? message.split(token).join("***") : message, 120);
         } catch {}
       }
       const error = new Error(detail || "HTTP " + response.status);
@@ -89,18 +94,34 @@ const CONFIG = {"id":"hongguo","title":"红果短剧","icon":"clapperboard","cat
     return json(urlWith(base, "/api/v1/providers/" + id + "/items/" + encodeURIComponent(raw)), { timeout });
   }
 
+  function readShared() {
+    if (reading) return reading;
+    reading = Promise.resolve().then(async () => {
+      let values;
+      try { values = await harbor.call("sharedGet"); }
+      catch { values = {}; }
+      const domain = origin(values?.happycapyDomain);
+      const raw = typeof values?.happycapyToken === "string" ? values.happycapyToken.trim() : "";
+      const token = domain && /^[\x21-\x7e]{1,200}$/.test(raw) ? raw : "";
+      if (shared.domain !== domain || shared.token !== token) {
+        shared = { domain, token };
+        pageCache.clear();
+        detailCache.clear();
+        coverCache.clear();
+        entries.clear();
+      }
+    }).finally(() => { reading = undefined; });
+    return reading;
+  }
+
   function origins() {
-    if (settings.route === "lan") return settings.lan ? [settings.lan] : [];
-    if (settings.route === "domain") return [settings.domain].filter(Boolean);
-    return [...new Set([settings.lan, settings.domain].filter(Boolean))];
+    return shared.domain ? [shared.domain] : [];
   }
 
   async function withOrigin(operation) {
+    await readShared();
     const selected = origins();
-    if (!selected.length) {
-      const field = settings.route === "lan" ? "内网地址" : settings.route === "domain" ? "域名地址" : "内网或域名地址";
-      throw new Error("请在插件设置中填写并保存" + field);
-    }
+    if (!selected.length) throw new Error("请在公共参数中填写并保存 happycapyDomain");
     let lastError;
     for (const [index, base] of selected.entries()) {
       const timeout = selected.length > 1 && index === 0 ? 6000 : 8000;
@@ -117,7 +138,7 @@ const CONFIG = {"id":"hongguo","title":"红果短剧","icon":"clapperboard","cat
   function localUrl(input, base) {
     const url = webUrl(input, base);
     if (!url) return "";
-    const knownOrigin = [settings.lan, settings.domain].includes(url.origin);
+    const knownOrigin = url.origin === shared.domain;
     if (knownOrigin || /^\/api\/v1\/(?:providers\/[^/]+\/cover|image-proxy|playback\/|stream\/|subtitles\/)/.test(url.pathname)) {
       return base + url.pathname + url.search;
     }
@@ -161,7 +182,7 @@ const CONFIG = {"id":"hongguo","title":"红果短剧","icon":"clapperboard","cat
   }
 
   function persist() {
-    const value = { ...settings, aliases: [...aliases] };
+    const value = { aliases: [...aliases] };
     while (JSON.stringify(value).length > 31000 && value.aliases.length) value.aliases.shift();
     storageWrite = storageWrite.catch(() => {}).then(() => harbor.call("storageSet", { value }));
     return storageWrite;
@@ -283,25 +304,11 @@ const CONFIG = {"id":"hongguo","title":"红果短剧","icon":"clapperboard","cat
       activeFilterId: state.filter,
       items: rows.map((row) => card(row, base)),
       status, error,
-      action: status === "error" ? "settings" : undefined,
-      sourceSwitcher: { activeId: settings.route, options: ROUTES },
       searchable: true, query: state.query, views: ["poster", "thumb", "list"],
       page: state.page,
       pageSize: pager.pageSize,
       total: pager.total,
       hasMore: pager.hasMore,
-    });
-  }
-
-  function fieldValues() {
-    harbor.setSettings({
-      description: "请填写自己的 Happy Capy 内网地址和反代地址后保存。只配置一个入口也可以使用，两个都配置时默认优先使用内网。",
-      notice: connectedOrigin ? "最近一次后端入口 " + connectedOrigin : "域名和内网地址可在列表顶部切换。",
-      fields: [
-        { id: "lan", label: "内网地址", type: "origin", value: settings.lan },
-        { id: "domain", label: "域名地址", type: "origin", value: settings.domain },
-        { id: "route", label: "连接方式", type: "select", options: ROUTES, value: settings.route },
-      ],
     });
   }
 
@@ -367,7 +374,6 @@ const CONFIG = {"id":"hongguo","title":"红果短剧","icon":"clapperboard","cat
     try {
       const { base, result } = await withOrigin((address, timeout) => catalog(address, category, query, page, timeout));
       if (ticket !== state.ticket) return;
-      connectedOrigin = base;
       remember(result.rows, base);
       const update = () => {
         if (ticket === state.ticket) publish({ status: "ready", ...result });
@@ -399,6 +405,7 @@ const CONFIG = {"id":"hongguo","title":"红果短剧","icon":"clapperboard","cat
   async function publishHome() {
     const ticket = ++homeTicket;
     await initialized;
+    await readShared();
     if (!origins().length) {
       if (ticket === homeTicket) harbor.setHome([]);
       return;
@@ -524,7 +531,6 @@ const CONFIG = {"id":"hongguo","title":"红果短剧","icon":"clapperboard","cat
 
   harbor.on("show", async ({ slot }) => {
     await initialized;
-    if (slot === "settings") fieldValues();
     if (slot === "page") {
       shown = true;
       void load();
@@ -553,46 +559,19 @@ const CONFIG = {"id":"hongguo","title":"红果短剧","icon":"clapperboard","cat
     state.query = clean(query, 100);
     go(1);
   });
-  harbor.on("source", async ({ id: next }) => {
-    await initialized;
-    if (!ROUTES.some((route) => route.id === next)) return;
-    settings.route = next;
-    pageCache.clear();
-    void persist();
-    void load();
-    void publishHome();
-  });
   harbor.on("home", () => {
     void publishHome();
   });
-  harbor.on("settings", async ({ values }) => {
-    await initialized;
-    const previous = origins().join("\n");
-    settings.lan = origin(values.lan);
-    settings.domain = origin(values.domain);
-    if (ROUTES.some((route) => route.id === values.route)) settings.route = values.route;
-    if (origins().join("\n") !== previous) {
-      state.ticket++;
-      pageCache.clear();
-    }
-    await persist();
-    fieldValues();
-    go(state.page);
-    void publishHome();
-  });
 
-  harbor.register({ sidebar: { label: title, icon }, page: { title }, settings: { title: "Happy Capy 地址" }, search: { title } });
+  harbor.register({ sidebar: { label: title, icon }, page: { title }, search: { title } });
   const initialized = (async () => {
     try {
       const saved = await harbor.call("storageGet");
       if (saved) {
-        settings.lan = origin(saved.lan);
-        settings.domain = origin(saved.domain);
-        if (ROUTES.some((route) => route.id === saved.route)) settings.route = saved.route;
         for (const [key, raw] of list(saved.aliases)) aliases.set(key, raw);
       }
     } catch {}
-    fieldValues();
+    await readShared();
   })();
   void publishHome();
 })();
