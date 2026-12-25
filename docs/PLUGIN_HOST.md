@@ -25,6 +25,8 @@ Harbor 可以安装本地前端插件。插件是一个文件夹，里面有一�
 
 `version` 必须是三段数字，例如 `1.2.0`。按数字比，不是按字符串：`1.10.0` 比 `1.9.0` 新。`1.2`、`1.2.0-beta` 这种对不上三段数字的版本，不会出现「可更新」。版本相同或更低也不会提示。只改了脚本、版本号没有升高时，用同一个文件夹或链接再安装一次。
 
+有插件可以更新时，「已安装」页签上会出现「全部更新」。它按每个插件原来的来源依次更新，某一个失败不影响其他插件。全部完成后，正在运行的插件会一起重新加载一次。
+
 更新会留下开关、插件自己保存的数据、本地收藏，以及用户在设置里保存过的地址。移除插件会删掉它保存的数据，也会清掉这些收藏，并忘掉这个文件夹或链接。
 
 插件页有「已安装」「插件市场」和「管理市场」三个页签。「已安装」和「插件市场」可以搜索，按名称、作者、简介和插件 id 匹配，也可以按作者筛选。官方市场是 `envyafish/Harbor-Plugin-Market`，不能移除。在「管理市场」里还可以再加最多 8 个市场：GitHub 仓库写成 `owner/repo`，或粘贴仓库页面，例如 `https://github.com/owner/repo`。Harbor 读取仓库根目录的 `catalog.json`，先看 `main`，没有再看 `master`。GitHub 市场按仓库当前提交读取清单和插件文件，避免读到旧缓存。也可以直接填这份清单的 https 地址。打开插件页时读取各市场，插件页开着时还会再查。应用开着时也会定期再查已安装插件有没有新版本。某个市场打不开，只这一份失败。
@@ -189,6 +191,7 @@ const text = await harbor.call(method, args);
 | `httpPost` | `http.post` | `{ url, headers, body, responseType, includeHeaders, timeoutMs }`。`headers`、`body` 和后三个可省略，见「网络」 |
 | `httpPut` | `http.put` | 参数和 `httpPost` 相同 |
 | `httpDelete` | `http.delete` | 参数和 `httpPost` 相同。`body` 可省略 |
+| `setImageHeaders` | `http.get` | `{ rules }`。设置 Harbor 代为请求图片时带的请求头，见「图片」 |
 | `notify` | 无 | `{ message, level }`。`message` 最长 80。`level` 是 `success` 或 `error`，省略是 `success`。Harbor 弹出一条提示 |
 | `storageGet` | 无 | 无。还没存过时得到 `null` |
 | `storageSet` | 无 | `{ value }`。序列化后最长 32000 个字符。不能用来添加收藏 |
@@ -275,7 +278,7 @@ harbor.handle("getDetail", async ({ id }) => {
 
 分集的 `id` 规则和卡片 id 一样，不能重复。`title` 最多 80；没写标题但有 `index` 时，Harbor 显示「第N集」。`overview` 最多 280。`index` 从 1 到 9999。`season` 最多 16。多于一个季时，界面按季分开，先打开「播放」会播的那一集所在的季。分集都不能播放时，打开最近标记过的季。分集可以在网格和列表之间切换，也可以按集数正序或倒序。网格或列表的选择和 Harbor 剧集详情是同一份。点某一集会用这一集的 `id` 调 `getPlayInfo`。分集也可以写 `playable: false`，这时不显示这一集的播放按钮。不写时仍可播放。分集不能收藏。
 
-可播放的分集多于一集时，播放器可以上一集、下一集，也能打开剧集列表，播完会自动播下一集。每一集都会再调一次 `getPlayInfo`。分集写了不同的 `season`，并且整份列表里不止一个季名时，播放器只连播当前这一季，剧集列表里可以改选别的季。点详情上的播放、而不是某一集时，从最近没看完的一集继续；最近那一集已经看完时，接着播下一集可播放的，一季看完接下一季；都看完了，或者还没看过，从第一集可播放的开始。前后按 `index` 和季名里的数字排，分集倒序给也可以。按钮会写出要播的季名和集数，例如「继续播放 第 5 集」「播放 第 6 集」。只有一集可播放时，按单条影片播放。
+可播放的分集多于一集时，播放器可以上一集、下一集，也能打开剧集列表，播完会自动播下一集。每一集都会再调一次 `getPlayInfo`，下一集的这次调用可能提前，见 `getPlayInfo`。分集写了不同的 `season`，并且整份列表里不止一个季名时，播放器只连播当前这一季，剧集列表里可以改选别的季。点详情上的播放、而不是某一集时，从最近没看完的一集继续；最近那一集已经看完时，接着播下一集可播放的，一季看完接下一季；都看完了，或者还没看过，从第一集可播放的开始。前后按 `index` 和季名里的数字排，分集倒序给也可以。按钮会写出要播的季名和集数，例如「继续播放 第 5 集」「播放 第 6 集」。只有一集可播放时，按单条影片播放。
 
 相册的 `url` 必须是可用图片。`caption` 最多 40。相册在演职员下面。没有 `photos` 就不显示相册，没有 `episodeList` 就不显示分集。
 
@@ -284,6 +287,13 @@ harbor.handle("getDetail", async ({ id }) => {
 ### `getPlayInfo`
 
 用户点播放时调用。卡片用卡片 id，分集用分集 id。卡片、详情或分集写了 `playable: false` 时，Harbor 不画播放按钮，也不会为了这一下调用 `getPlayInfo`。`open` 为 `library` 且有合法 `libraryItemId` 的卡片仍显示播放，播的是媒体库文件。从这种卡片打开的插件详情也保留播放按钮，播的同样是这条媒体库文件。
+
+连播时，Harbor 会在这一集结束前约 60 秒，或者 `credits` 开始前约 60 秒，提前用下一集的 `id` 调一次，切集时直接用这个结果。
+
+- 结果最多留 5 分钟，只用一次。超时、提前调用失败，或者用户改播了别的一集，播放时会再调一次。所以同一集可能被调用不止一次，也可能调用了却没有播放
+- 返回的地址至少要在 5 分钟内能打开。有效期更短的签名地址，连播时可能打不开
+- 不要在 `getPlayInfo` 里记播放次数或观看记录，用播放事件的 `start`
+- 直播不会提前调用，已经下载到本地的下一集也不会
 
 ```js
 harbor.handle("getPlayInfo", async ({ id }) => {
@@ -869,10 +879,32 @@ const apiKey = typeof shared.moviepilotKey === "string" ? shared.moviepilotKey :
 
 卡片的 `poster`、`backdrop`，详情的 `poster`、`backdrop`，演职员和分集的 `poster`，相册的 `url`，都用同一种地址：
 
-- https 或 http，最长 500，不能带用户名和密码。http 图片只在用户保存过的那台机器上由 Harbor 代为请求后显示。
+- https 或 http，最长 2000，可以带端口，不能带用户名和密码。中文等字符按转义后的长度算。http 图片只能由 Harbor 代为请求后显示。
 - 或者插件自己解开后的内联图片：`data:image/png;base64,...`、`jpeg`、`webp`、`gif`。整段最长 400000 个字符。
 
-地址的主机在 `httpAllow` 里，或者是其中某一项的子域名时，Harbor 会代为请求 https、端口 443 的图片。例如名单是 `example.com`，`img.example.com` 上的海报可以显示。用户保存过的地址上的图片同样代为请求，可以是 http，也可以带别的端口。请求的 Referer 是 `图片协议://图片所在主机/`。只接受 jpeg、png、webp、gif，最大 2MB。https 代为请求失败，或者主机不在名单里时，Harbor 改为直接显示这个地址。http 不直接显示。横图背景只用代为请求成功的结果。
+地址的主机在 `httpAllow` 里，或者是其中某一项的子域名时，Harbor 会代为请求这张图片，https、http 和任意端口都可以。例如名单是 `example.com`，`img.example.com` 上的海报可以显示。用户保存过的地址，以及这个插件声明过的公共参数地址，上面的图片同样代为请求。没保存过的 IP 仍然拒绝。
+
+只接受 jpeg、png、webp、gif、avif，单张最大 10MB。格式按图片内容判断，不看服务器声明的 `Content-Type`。heic 不支持。
+
+https 代为请求失败，或者主机不在名单里时，Harbor 改为直接显示这个地址。http 不直接显示。横图背景只用代为请求成功的结果。代为请求失败的原因会写进 Harbor 的日志，同一台主机的同一种原因只记一次。
+
+代为请求时默认带桌面浏览器的 `User-Agent`，`Referer` 是 `图片协议://图片所在主机/`。图片需要密钥或别的 `Referer` 时，用 `setImageHeaders` 设置：
+
+```js
+await harbor.call("setImageHeaders", {
+  rules: [{ hosts: ["img.example.com"], headers: { "X-Token": token } }],
+});
+```
+
+- 需要 `http.get`。每次调用都会替换这个插件之前的全部规则，`rules: []` 是清空。
+- 最多 8 条规则，每条 1–16 个主机。主机只写名字，不带协议、端口和路径，也匹配它的子域名。一张图片符合多条时用第一条。不符合这些要求是「参数无效」。
+- `headers` 的限制和 `httpGet` 一样。没有可用请求头的规则会被忽略。
+- 规则不会让插件多出可访问的主机，图片地址仍要符合上面的要求。
+- 跳转到规则以外的主机，或者从 https 跳到 http 时，不带这些请求头。
+- 规则只保存在内存里，Harbor 重启后要重新设置。在插件启动时设置一次，密钥变了再设置一次。设置后，之前没显示出来的图片会重新请求。
+- 代为请求失败后改为直接显示时，不带这些请求头。
+- 只对界面上显示的图片有效，下载时保存的海报不带。
+- 旧版 Harbor 没有这个方法，调用会报错。要兼容旧版就自己捕获错误。
 
 插件脚本里的 `httpGet` 用来拿文本、JSON，或一段 Base64 字节。它不负责把图片变成可显示的地址。封面是普通图片时，把 https 地址放进 `poster`。封面是加密字节时，用 `responseType: "base64"` 拿密文，解开后再放 `data:image/...;base64,...`。
 
@@ -891,7 +923,7 @@ const apiKey = typeof shared.moviepilotKey === "string" ? shared.moviepilotKey :
 - 没写 `includeHeaders` 或它为 `false` 时，不是成功状态的错误是「请求失败: 状态码」。
 - 没写 `User-Agent` 时，Harbor 带一个桌面浏览器的。没写 `Referer` 时，设成 `请求协议://你请求的主机/`。`Accept` 默认是 `application/json, text/plain, */*`。
 
-海报里，清单上的公网图片仍然只代拉 https、端口 443。已保存地址上的 http 图片也会代拉，见「图片」。`httpGet` 不负责显示图片。
+海报能用的地址和 `httpGet` 相同，见「图片」。`httpGet` 不负责显示图片。
 
 `harbor.call("httpPost", { url, headers, body, responseType, includeHeaders, timeoutMs })` 需要 `http.post`：
 

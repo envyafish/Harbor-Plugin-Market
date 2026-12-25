@@ -16,6 +16,8 @@ const CONFIG = {"id":"hongguo","title":"红果短剧","icon":"clapperboard","cat
   let shown = false;
   let shared = { domain: "", token: "" };
   let reading;
+  let imageAccess = null;
+  let maxPosterUrl = 500;
 
   const clean = (x, length) => String(x ?? "").replace(/[\x00-\x1F\x7F]/g, " ").trim().slice(0, length);
   const positive = (x) => Number.isSafeInteger(Number(x)) && Number(x) > 0 ? Number(x) : 0;
@@ -110,8 +112,24 @@ const CONFIG = {"id":"hongguo","title":"红果短剧","icon":"clapperboard","cat
         coverCache.clear();
         entries.clear();
       }
+      await allowImages();
     }).finally(() => { reading = undefined; });
     return reading;
+  }
+
+  // 新版 Harbor 请求封面时会带上密钥，并接受 2000 字以内的地址。旧版没有这个方法，继续由插件下载长地址的封面。
+  async function allowImages() {
+    const { domain, token } = shared;
+    const key = domain + "\n" + token;
+    if (imageAccess === key) return;
+    imageAccess = key;
+    const rules = token ? [{ hosts: [new URL(domain).hostname], headers: { "X-Token": token } }] : [];
+    try {
+      await harbor.call("setImageHeaders", { rules });
+      maxPosterUrl = 2000;
+    } catch {
+      maxPosterUrl = 500;
+    }
   }
 
   function origins() {
@@ -230,7 +248,7 @@ const CONFIG = {"id":"hongguo","title":"红果短剧","icon":"clapperboard","cat
   }
 
   function needsImageBytes(url) {
-    return url.length > 500;
+    return url.length > maxPosterUrl;
   }
 
   async function fillPoster(input, base, timeout = 4500, active = () => true) {
@@ -254,7 +272,7 @@ const CONFIG = {"id":"hongguo","title":"红果短剧","icon":"clapperboard","cat
       }
     } catch {}
     if (!backend && source.protocol === "https:") {
-      coverCache.set(url, url.length <= 500 ? url : placeholder);
+      coverCache.set(url, needsImageBytes(url) ? placeholder : url);
     }
     if (coverCache.size > 80) coverCache.delete(coverCache.keys().next().value);
   }

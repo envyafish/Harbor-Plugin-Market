@@ -1,7 +1,7 @@
 {
   "id": "happycapy-hongguo",
   "name": "红果短剧 · Happy Capy",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "entry": "index.js",
   "description": "连接 Happy Capy 的「红果短剧」。地址和密钥使用公共参数 happycapyDomain、happycapyToken。列表可以翻页，详情可以下载。",
   "author": "envyafish",
