@@ -40,6 +40,14 @@
       "author": "envyafish",
       "description": "不知道看什么时，按心情和片长从自己的媒体库里抽几部还没看过的影片，不满意就换一批。可以只从某一个媒体库里抽。首页每天推荐几部。只读媒体库，不访问外部网站。",
       "path": "plugins/tonight"
+    },
+    {
+      "id": "navidrome",
+      "name": "Navidrome",
+      "version": "1.0.0",
+      "author": "envyafish",
+      "description": "连接自己的 Navidrome，浏览和搜索专辑、歌曲、歌手、歌单，整张连续播放，听完会记到服务器的播放次数里。需要 Harbor 1.7.15。其他支持 Subsonic 接口的服务器也可以试。",
+      "path": "plugins/navidrome"
     }
   ]
 }

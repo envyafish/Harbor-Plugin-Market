@@ -276,6 +276,8 @@ harbor.handle("getDetail", async ({ id }) => {
 | `url` | 原页面，必须是 https，最长 500，不能带账号密码。播放按钮旁边会出现「原页面」，用系统浏览器打开 |
 | `playable` | 只有严格等于 `false` 才表示这条没有播放地址。不写时详情上仍有播放按钮 |
 
+详情还可以写 `type`，值是 `album`、`playlist` 或 `artist`，这时显示成专辑、歌单或歌手页，见「音乐」。不写或写了其他值都按影片。
+
 分集的 `id` 规则和卡片 id 一样，不能重复。`title` 最多 80；没写标题但有 `index` 时，Harbor 显示「第N集」。`overview` 最多 280。`index` 从 1 到 9999。`season` 最多 16。多于一个季时，界面按季分开，先打开「播放」会播的那一集所在的季。分集都不能播放时，打开最近标记过的季。分集可以在网格和列表之间切换，也可以按集数正序或倒序。网格或列表的选择和 Harbor 剧集详情是同一份。点某一集会用这一集的 `id` 调 `getPlayInfo`。分集也可以写 `playable: false`，这时不显示这一集的播放按钮。不写时仍可播放。分集不能收藏。
 
 可播放的分集多于一集时，播放器可以上一集、下一集，也能打开剧集列表，播完会自动播下一集。每一集都会再调一次 `getPlayInfo`，下一集的这次调用可能提前，见 `getPlayInfo`。分集写了不同的 `season`，并且整份列表里不止一个季名时，播放器只连播当前这一季，剧集列表里可以改选别的季。点详情上的播放、而不是某一集时，从最近没看完的一集继续；最近那一集已经看完时，接着播下一集可播放的，一季看完接下一季；都看完了，或者还没看过，从第一集可播放的开始。前后按 `index` 和季名里的数字排，分集倒序给也可以。按钮会写出要播的季名和集数，例如「继续播放 第 5 集」「播放 第 6 集」。只有一集可播放时，按单条影片播放。
@@ -313,6 +315,8 @@ harbor.handle("getPlayInfo", async () => {
 ```
 
 没有地址就抛错，例如 `throw new Error("没有播放地址")`。不要返回空对象。
+
+写 `type: "audio"` 时按音乐播放，见「音乐」。不写或写了其他值都按影片。
 
 `live` 只有布尔值 `true` 才是直播。不写、写 `false`、写 `"yes"` 都按普通影片。Harbor 不看文件名。
 
@@ -449,7 +453,7 @@ harbor.on("playback", (payload) => {
 
 媒体库里的影片也会发。这时没有 `pluginId`，`item.id` 是媒体库 id。`item` 里还会有 `name`、`type`。有的话还有 `originalTitle`、`year`、`seriesName`、`seasonNumber`、`episodeNumber`、`overview`、`genres`、`communityRating`、`favorite`、`played`，以及 `runtimeSec`、`seriesId`、`addedAt`、`officialRating`。`overview` 最长 280，`genres` 最多 8 个。电影还有 `tmdbId` 和 `imdbId`；单集不给，要用就拿 `item.id` 去 `getItem`。
 
-插件自己的地址同样会发。这时带 `pluginId`，值是清单里的 id。`item.id` 改成这个插件给出的卡片或分集 id，不是 Harbor 内部拼出来的播放 id。单集的 `type` 是 `Episode`，可以有 `seriesName` 和 `episodeNumber`。没有排进剧集列表的单条影片，`type` 是 `Movie`。
+插件自己的地址同样会发。这时带 `pluginId`，值是清单里的 id。`item.id` 改成这个插件给出的卡片或分集 id，不是 Harbor 内部拼出来的播放 id。单集的 `type` 是 `Episode`，可以有 `seriesName` 和 `episodeNumber`。没有排进剧集列表的单条影片，`type` 是 `Movie`。歌曲的 `type` 是 `Audio`，有的话还带 `artist` 和 `album`，媒体库里的歌也一样。
 
 什么时候发：
 
@@ -595,7 +599,7 @@ harbor.setLibrary({
 
 筛选和排序的 id 匹配 `^[a-zA-Z0-9_-]{1,32}$`，标签最长 24。`section` 最长 8，用来把同一组里的筛选项分成多行，例如「榜单」「地区」。空字符串表示不写行名。筛选 id 不能重复。分组可以写 `pick: "section"`。这时每一行各自记住一个选中项，点另一行不会清掉这一行。再点一次已经亮着的筛选会取消，一行里可以一个都不选，整组也可以一个都不选。不写 `pick` 时，整组同时只亮一个，再点一次同样会取消。选中之后用 `activeFilterIds` 把这些 id 发回来，顺序按行排列，一个都没有时写成 `[]`。`activeFilterId` 写成空字符串表示没有选中；不写这个字段时仍用第一个筛选。没有选中项时再写 `activeGroupId`，否则会回到第一组。Harbor 用这些字段决定哪些按钮亮着。
 
-写了 `groups` 就用分组，顶层的 `filters` 会被忽略。分组显示成一排页签；页签里再按 `section` 分行。没有分组、只有 `filters` 时，是一排按钮。分组可以写 `searchable: false`，打开这一组时不显示搜索框。不写就是显示。分组还可以写 `search`，规则和筛选 id 一样。相同的 `search` 共用一个搜索框和一份关键字，不同的各自一份。
+写了 `groups` 就用分组，顶层的 `filters` 会被忽略。分组显示成筛选区的第一行，行名是「分类」；所选分组的筛选接在下面，按 `section` 分行。只有一个分组时不显示页签，直接显示它的筛选，所以这个分组的 `label` 用户看不到。没有分组、只有 `filters` 时，同样按 `section` 分行。分组可以写 `searchable: false`，打开这一组时不显示搜索框。不写就是显示。分组还可以写 `search`，规则和筛选 id 一样。相同的 `search` 共用一个搜索框和一份关键字，不同的各自一份。
 
 卡片 `id` 匹配 `^[\w.-]{1,80}$`，不能重复。`title` 和 `subtitle` 最长 80。`rating` 最长 8。`badge` 可以是一个字符串，也可以是字符串数组，最多 4 条，每条最长 8。空的和重复的丢掉，多出来的丢掉。`year` 可以是数字，也可以是四位字符串，范围 1888–2100，否则当作没有年份。
 
@@ -607,18 +611,20 @@ harbor.setLibrary({
 
 `playable` 只有严格等于 `false` 才表示这条没有插件自己的播放地址。这时卡片上不显示播放按钮，右键里也没有「播放」。收藏按钮仍然可以点。不写时和以前一样。已经对上媒体库的卡片不受这个字段影响，播放按钮仍然播放媒体库文件。
 
+专辑、歌单、歌手和歌曲的卡片要写 `kind`，见「音乐」。
+
 还可以只给 `itemIds: ["媒体库id"]`，不给 `items`。每个合法 id 会变成一张卡片，点击打开媒体库详情。新插件用 `items`，把 `open` 写清楚。
 
 `status` 是 `loading`、`ready` 或 `error`，不写就是 `ready`。`error` 最长 200。`loading` 时卡片和翻页不能点：已有卡片会变淡，还没有卡片时是骨架屏。搜索框、筛选、排序、视图和来源仍然可用，所以上一次请求还没回来时，可能又收到新的 `filter`。每次请求记一个序号，只采用最后一次的结果，写法见文末的例子。`error` 显示「没有加载出内容」和「重试」。用户点「重试」时，Harbor 按当前的筛选、关键字、排序和页码再发一次 `filter`，`reason` 是 `page`，`page` 是当前页。所以 `status` 是 `error` 时，条件没变也要重新请求。`ready` 但没有卡片时，有搜索词显示「没有找到相关条目」，否则显示「没有可打开的条目」。
 
 `error` 时可以再写 `action: "settings"`。这时「重试」旁边有「打开设置」，点开的是这个插件自己的设置。其他状态写了 `action` 会被丢掉。
 
-`sourceSwitcher` 出现在页面标题右侧，用来切换片源。`options` 至少 2 项、最多 32 项。`id` 和筛选一样，`label` 最长 24。不足两项、id 重复或不合格的项会被丢掉。`activeId` 必须是其中一项，否则用第一项。用户选了另一项时 Harbor 发 `source`，内容是 `{ id }`。Harbor 不重新加载列表，由插件自己处理。
+`sourceSwitcher` 出现在页面标题右侧、搜索框后面，用来切换片源。`options` 至少 2 项、最多 32 项。`id` 和筛选一样，`label` 最长 24。不足两项、id 重复或不合格的项会被丢掉。`activeId` 必须是其中一项，否则用第一项。用户选了另一项时 Harbor 发 `source`，内容是 `{ id }`。Harbor 不重新加载列表，由插件自己处理。
 
 工具栏只在你声明了对应能力时出现：
 
 - 有 `sorts` 才有排序。`sortOrder` 不写就是 `desc`。用户一切换，Harbor 发 `filter`，`reason` 是 `sort`，`sortId` 和 `order` 是新的排序，`page` 回到 1。Harbor 不替你重排，你自己决定要不要重新请求。
-- `searchable: true` 才有搜索框。没写 `search` 的分组跟着 `searchScope`：不写是 `shared`，这些分组共用一个关键字，换组不清空；写成 `group` 时，每个没写 `search` 的分组记住自己的关键字。写了 `search` 的分组按这个名字分组，可以让其中两组共用、另一组单独一份。换到不显示搜索框的分组时，这次 `filter` 里的 `query` 是空字符串。输入停大约 300 毫秒后也发 `filter`，`reason` 是 `search`，`page` 回到 1。
+- `searchable: true` 才有搜索框，在页面标题右侧。没写 `search` 的分组跟着 `searchScope`：不写是 `shared`，这些分组共用一个关键字，换组不清空；写成 `group` 时，每个没写 `search` 的分组记住自己的关键字。写了 `search` 的分组按这个名字分组，可以让其中两组共用、另一组单独一份。换到不显示搜索框的分组时，这次 `filter` 里的 `query` 是空字符串。输入停大约 300 毫秒后也发 `filter`，`reason` 是 `search`，`page` 回到 1。
 - `views` 里至少两种才有视图切换。只能是 `poster`、`thumb`、`list`。横图用 `backdrop`；没有横图就在宽卡片里用 `poster`。Harbor 在本机记住用户给每个插件选的视图，移除插件时清掉。
 - `pageSize` 大于 0，并且能算出多于 1 页，或者当前不是第 1 页，或者 `hasMore` 为 true，才有翻页。写了 `total` 并且总页数大于 1 时，显示页码按钮，也可以输入页码后跳转。没有 `total` 时仍是上一页和下一页。用户翻页时 Harbor 发 `filter`，`reason` 是 `page`，`page` 是目标页，其余字段仍是当前筛选、分组、关键字和排序。点筛选项时 `reason` 是 `filter`，换分组时是 `group`。`page`、`pageSize` 和 `total` 不设上限，只要是有限的非负整数。不写 `hasMore` 时，Harbor 用 `total > page * pageSize` 来判断还有没有下一页。
 
@@ -752,6 +758,88 @@ harbor.setCalendar([
 
 即将更新和追更提醒不出现在 Harbor 首页。打开这个插件的列表时，标题下面先是「即将更新」，再是追更提醒。列表上的即将更新默认折叠，点标题展开，标题旁边是条数。脚本启动时调用一次。收到 `home` 时可以再交一份新的。
 
+## 音乐
+
+插件可以提供专辑、歌单、歌手和歌曲。用到的仍是列表、`getDetail` 和 `getPlayInfo`，不需要另外的权限。旧版 Harbor 不认识这些字段，会把歌曲当影片播放，所以在插件简介里写明需要的 Harbor 版本。
+
+### 卡片
+
+列表、首页几行和搜索结果里的卡片写 `kind`：
+
+| `kind` | 封面 | 点击后 |
+| --- | --- | --- |
+| `album`、`playlist` | 方形 | 打开详情。播放按钮从第一首开始播放整张 |
+| `artist` | 圆形 | 打开详情，没有播放按钮 |
+| `track` | 方形 | 直接播放 |
+
+音乐卡片在海报视图里也显示 `subtitle`，适合写歌手名。`track` 卡片没有收藏和下载，还可以写 `artist`、`artistId`、`album`、`albumId`、`duration`，规则和下面的曲目相同。
+
+在列表里点一首歌，这一页的歌曲都进入播放队列。在搜索结果、首页几行或播放历史里点一首歌，写了 `albumId` 时会调 `getDetail` 取整张专辑，取不到就只播这一首。
+
+### 详情
+
+`getDetail` 返回 `type`：
+
+```js
+harbor.handle("getDetail", async ({ id }) => {
+  if (id === "ar-1") {
+    return {
+      type: "artist",
+      title: "歌手名",
+      overview: "简介",
+      poster: "https://img.example.com/artist.jpg",
+      albums: [
+        { id: "al-1", title: "专辑名", kind: "album", year: 2026, poster: "https://img.example.com/album.jpg" },
+      ],
+    };
+  }
+  return {
+    type: "album",
+    title: "专辑名",
+    artist: "歌手名",
+    artistId: "ar-1",
+    year: 2026,
+    poster: "https://img.example.com/album.jpg",
+    tracks: [
+      { id: "tr-1", title: "第一首", artist: "歌手名", index: 1, disc: 1, duration: 215 },
+      { id: "tr-2", title: "第二首", artist: "歌手名", index: 2, disc: 1, duration: 187 },
+    ],
+  };
+});
+```
+
+- `album` 和 `playlist` 读 `tracks`，不读 `episodeList`。最多 2000 首
+- `artist` 读 `albums`，格式和列表卡片一样，最多 500 张
+- `artist` 显示在标题下面，最长 120。写了 `artistId` 时可以点开歌手详情，点击后用这个 id 调 `getDetail`
+
+| 曲目字段 | 规则 |
+| --- | --- |
+| `id` | 必填，规则和卡片 id 一样，同一份列表里不能重复。歌单里同一首歌出现多次时，要给出不同的 id |
+| `title` | 必填，最长 120 |
+| `artist`、`album` | 可选，各最长 120 |
+| `artistId`、`albumId` | 可选，规则和卡片 id 一样。播放条上的歌名用 `albumId` 打开专辑 |
+| `poster` | 可选，不写时用详情的 `poster` |
+| `index` | 可选，曲序，1–9999 |
+| `disc` | 可选，碟号，1–99。多于一个碟号时按碟分段 |
+| `duration` | 可选，秒，大于 0 且不超过 86400 |
+| `playable` | 只有 `false` 表示不能播放。这首会变灰，也不进入播放队列 |
+
+没有合法 `id` 或 `title`，以及 id 重复的曲目会被丢掉。其他字段不合格时只去掉那个字段。曲目按你给出的顺序显示和播放。
+
+### 播放
+
+```js
+harbor.handle("getPlayInfo", async ({ id }) => {
+  return { type: "audio", url: "https://cdn.example.com/" + id + ".flac" };
+});
+```
+
+- 地址、`headers`、`lines` 和 `live` 的规则和影片相同。`subtitles`、`intro`、`credits` 对音乐无效
+- 歌曲每次从头播放，不记进度，也不出现在「继续观看」。播放历史照常记录
+- 用户可以打开随机、列表循环和单曲循环。Harbor 会在一首歌结束前约 60 秒提前调一次下一首的 `getPlayInfo`，规则见上面的连播说明
+- `getPlayInfo` 报错或地址打不开时，Harbor 显示你抛出的原因并跳到下一首。连续 3 首失败后停止
+- 要记播放次数，监听 `playback`，在 `phase` 是 `end` 并且 `finished` 是 `true` 时上报。单曲循环时每播一遍都会发一次
+
 ## 搜索
 
 需要 `ui.page`。`register` 里写了 `search.title` 之后，用户在 Harbor 的搜索框输入至少 2 个字时，Harbor 调用 `search`。没写 `search.title` 的插件不会被调用。这和插件列表里的搜索框不是一回事，列表搜索框发的是 `filter`。
@@ -837,6 +925,7 @@ harbor.setSettings({
 字段数量不设上限。id 匹配 `^[a-zA-Z0-9_-]{1,32}$`，不能重复，重复的丢掉。标签最长 24，字段说明最长 200，占位符最长 80。不认识的类型会被丢掉。卡片菜单和详情按钮弹出的表单用同样的字段规则。
 
 - `text` 的值最长 200，`textarea` 最长 1000。用户点「保存」或在单行文本按 Enter 才提交，Harbor 弹出「已保存」。地址不合法或记不下来时只提示错误。开关、下拉、多选和滑杆一切换就提交，不再额外提示。动作表单里的多选要等用户点「确定」。
+- `password` 和 `text` 一样，用户点「保存」或按 Enter 才提交，输入内容不显示明文。最长 200，首尾和中间的空格都保留。
 - `origin` 和 `text` 一样，用户点「保存」才提交。值必须是 `http` 或 `https`，只含主机和端口，不能带路径、查询、用户名或密码。公网域名、IPv4（含内网和 `127.0.0.1`）和 `localhost` 可以，链路本地地址 `169.254.*.*` 不行。最多记 4 个。空着保存会清掉已记下的地址。写了路径时这一次不改已记下的地址，字段里仍留着原文，方便改。Harbor 只在用户保存时记下这些地址，插件用 `storageSet` 存自己的配置，存进去不会多出可访问的主机。
 - `toggle` 只有 `value` 是 `true` 才是开。一切换就提交。
 - `select` 至少要有一个选项，最多 200 个。当前值不在选项里时，会落到第一项。一选择就提交。没有合法选项的字段不会出现。
@@ -1045,3 +1134,77 @@ void load("hot");
 ```
 
 有播放地址时，把 `getPlayInfo` 改成返回 `{ url, headers }`。`headers` 可以不写。是直播就再加 `live: true`。主机名要等于 `httpAllow` 里的某一项，或者是它的子域名。不是直播时，Harbor 会在本机记住播放进度。要让用户下载到本地，清单里加上 `download`，并实现 `getDownloadInfo`，返回和播放一样的地址。直链和点播 HLS 都可以。
+
+## 一个最小音乐插件
+
+清单声明 `ui.sidebar`、`ui.page` 和 `http.get`，`httpAllow` 写成接口所在的域名。脚本：
+
+```js
+const API = "https://api.example.com";
+
+async function get(path) {
+  return JSON.parse(await harbor.call("httpGet", { url: API + path }));
+}
+
+async function load() {
+  const view = {
+    filters: [{ id: "new", label: "最新" }],
+    activeFilterId: "new",
+    views: ["poster", "list"],
+  };
+  harbor.setLibrary({ ...view, items: [], status: "loading" });
+  try {
+    const albums = await get("/albums");
+    harbor.setLibrary({
+      ...view,
+      status: "ready",
+      items: albums.map((album) => ({
+        id: "al-" + album.id,
+        kind: "album",
+        title: album.name,
+        subtitle: album.artist,
+        year: album.year,
+        poster: album.cover,
+      })),
+    });
+  } catch (error) {
+    harbor.setLibrary({ ...view, items: [], status: "error", error: error.message });
+  }
+}
+
+harbor.handle("getDetail", async ({ id }) => {
+  const album = await get("/albums/" + id.slice(3));
+  return {
+    type: "album",
+    title: album.name,
+    artist: album.artist,
+    year: album.year,
+    poster: album.cover,
+    tracks: album.songs.map((song) => ({
+      id: "tr-" + song.id,
+      title: song.name,
+      artist: song.artist,
+      albumId: id,
+      index: song.number,
+      duration: song.seconds,
+    })),
+  };
+});
+
+harbor.handle("getPlayInfo", async ({ id }) => {
+  if (!id.startsWith("tr-")) throw new Error("没有播放地址");
+  const song = await get("/songs/" + id.slice(3));
+  return { type: "audio", url: song.url };
+});
+
+harbor.on("filter", () => void load());
+
+harbor.register({
+  sidebar: { label: "我的音乐", icon: "music" },
+  page: { title: "我的音乐" },
+});
+
+void load();
+```
+
+`getDetail` 和 `getPlayInfo` 都只收到一个 id，所以例子里给专辑和歌曲的 id 加了不同的前缀。
