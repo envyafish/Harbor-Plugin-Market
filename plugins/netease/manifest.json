@@ -1,0 +1,21 @@
+{
+  "id": "netease",
+  "name": "网易云音乐",
+  "version": "1.0.0",
+  "entry": "index.js",
+  "author": "envyafish",
+  "description": "直连网易云音乐官方接口，支持扫码与 Cookie 登录、每日推荐、歌单、专辑、歌手、搜索与逐字歌词（需 Harbor 1.7.15+）",
+  "httpAllow": [
+    "music.163.com",
+    "interface.music.163.com",
+    "interface3.music.163.com",
+    "music.126.net"
+  ],
+  "permissions": [
+    "http.get",
+    "http.post",
+    "ui.sidebar",
+    "ui.page",
+    "ui.settings"
+  ]
+}
