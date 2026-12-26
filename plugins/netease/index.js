@@ -769,6 +769,52 @@ async function saveConfig() {
   await harbor.call("storageSet", { value: config });
 }
 
+
+const QR_API_ORIGIN = "https://interface.music.163.com/api";
+const QR_UA = UA + " NeteaseMusicDesktop/3.0.18";
+
+/** Desktop QR login (type 3). Plain form body, not weapi. Returns any business code. */
+async function qrApiCall(path, params) {
+  let res;
+  try {
+    res = await harbor.call("httpPost", {
+      url: QR_API_ORIGIN + path,
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        Referer: "https://music.163.com/",
+        "User-Agent": QR_UA,
+        Cookie: buildCookieHeader(),
+      },
+      body: new URLSearchParams(params).toString(),
+      includeHeaders: true,
+      timeoutMs: 15000,
+    });
+  } catch (error) {
+    if (error && error.message === "响应过大") throw error;
+    throw new Error("连接网易云音乐失败，请检查网络");
+  }
+  const setParsed = extractSetCookies(res.headers);
+  if (setParsed.nmtid && !config.nmtid) {
+    config.nmtid = setParsed.nmtid;
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(res.body);
+  } catch {
+    throw new Error("网易云返回了无法解析的数据（" + res.status + "）");
+  }
+  return { data: parsed || {}, headers: res.headers || {}, status: res.status };
+}
+
+function qrFailureText(code, msg, fallback) {
+  const reason = clip(msg || "", 80) || fallback;
+  return "网易云扫码登录失败（" + code + "）：" + reason;
+}
+
+function isQrRiskCode(code) {
+  return code === -462 || code === -460 || code === 8810 || code === 8821;
+}
+
 // ---------- Network (weapi) ----------
 
 async function weapiCall(path, data = {}, options = {}) {
@@ -1010,10 +1056,21 @@ async function startQrLogin(targetFilterAfterLogin) {
   qrState.badge = "扫码登录";
   qrState.statusText = "正在生成二维码…";
 
-  const { data } = await weapiCall("/login/qrcode/unikey", { type: 1 });
+  const created = await qrApiCall("/login/qrcode/unikey", { type: "3" });
   if (myToken !== qrState.token) return;
-  const unikey = data && data.unikey;
-  if (!unikey) throw new Error("获取扫码凭证失败");
+  const data = created.data;
+  if (!data || data.code !== 200 || !data.unikey) {
+    const code = data && data.code != null ? data.code : created.status;
+    const msg = (data && (data.message || data.msg)) || "";
+    throw new Error(
+      qrFailureText(
+        code,
+        msg ? msg + "。请更换网络，或改用插件设置粘贴网页版 MUSIC_U Cookie 登录" : "",
+        "请更换网络，或改用插件设置粘贴网页版 MUSIC_U Cookie 登录",
+      ),
+    );
+  }
+  const unikey = data.unikey;
 
   const qrUrl = "https://music.163.com/login?codekey=" + unikey;
   qrState.unikey = unikey;
@@ -1032,11 +1089,7 @@ async function startQrLogin(targetFilterAfterLogin) {
       return;
     }
     try {
-      const res = await weapiCall(
-        "/login/qrcode/client/login",
-        { key: unikey, type: 1 },
-        { allowAnyCode: true },
-      );
+      const res = await qrApiCall("/login/qrcode/client/login", { key: unikey, type: "3" });
       if (!qrState.active || myToken !== qrState.token) return;
       const code = res.data && res.data.code;
       if (code === 800) {
@@ -1073,6 +1126,23 @@ async function startQrLogin(targetFilterAfterLogin) {
             ? targetFilterAfterLogin
             : "mine-recommend";
         await load({ groupId: "mine", filterId: nextFilter, query: "", page: 1 }, false);
+        return;
+      } else if (code !== 801) {
+        stopQrPoll();
+        const msg = (res.data && (res.data.message || res.data.msg)) || "";
+        const shown = code == null ? "未知" : code;
+        if (isQrRiskCode(code)) {
+          qrState.statusText =
+            "网易云触发风控（" + shown + "）：" +
+            (clip(msg, 60) ? clip(msg, 60) + "。请更换网络或改用设置里粘贴 Cookie 登录" : "请更换网络或改用设置里粘贴 Cookie 登录");
+          qrState.badge = "需验证";
+        } else {
+          qrState.statusText =
+            "扫码登录失败（" + shown + "）：" + (clip(msg, 80) || "请重新点击「扫码登录」，或改用设置里粘贴 Cookie 登录");
+          qrState.badge = "失败";
+        }
+        publishQrView();
+        harbor.call("notify", { message: clip(qrState.statusText, 80), level: "error" }).catch(() => {});
         return;
       }
     } catch {
@@ -1612,8 +1682,12 @@ harbor.handle("getDetail", async ({ id }) => {
     return {
       type: "album",
       title: "网易云音乐扫码登录",
-      overview:
-        "请打开手机上的网易云音乐 App，使用「扫一扫」扫描二维码并在手机端确认登录。也可以在插件设置中直接粘贴 Cookie 登录。",
+      overview: clip(
+        "当前状态：" +
+          (qrState.statusText || "等待扫码") +
+          "。请打开手机上的网易云音乐 App，使用「扫一扫」扫描二维码并在手机端确认登录。建议留在列表页扫码以实时查看状态变化。也可以在插件设置中直接粘贴 Cookie 登录。",
+        2000,
+      ),
       poster: qrState.poster || "",
       tracks: [],
     };
