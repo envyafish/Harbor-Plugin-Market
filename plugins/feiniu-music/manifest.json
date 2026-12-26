@@ -1,0 +1,19 @@
+{
+  "id": "feiniu-music",
+  "name": "飞牛音乐",
+  "version": "1.0.0",
+  "entry": "index.js",
+  "author": "envyafish",
+  "description": "直连飞牛 NAS 上的飞牛音乐，填写 NAS 地址和飞牛音乐账号密码即可浏览专辑、歌曲、歌手、歌单，支持搜索、播放和歌词，听完会记到飞牛的最近播放里。需要 Harbor 1.7.15。",
+  "httpAllow": [
+    "fnnas.com"
+  ],
+  "permissions": [
+    "http.get",
+    "http.post",
+    "ui.sidebar",
+    "ui.page",
+    "ui.settings",
+    "playback.events"
+  ]
+}
