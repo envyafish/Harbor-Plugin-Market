@@ -93,7 +93,7 @@ const text = await harbor.call(method, args);
 
 `register` 可以多次调用，后一次覆盖前一次。没有对应权限的项目会被丢掉。`setLibrary`、`setSettings`、`setHome`、`setDetail`、`setAlerts`、`setCalendar` 会先检查字段；不合格的整份更新会被忽略，界面保持上一次的内容。`setHome` 传入空数组会清掉这个插件在首页的全部行。`setAlerts` 传入空数组会清掉提醒。`setCalendar` 传入空数组会清掉即将更新的名单。
 
-`handle` 用来实现 Harbor 会来调的函数，目前有 `getDetail`、`getPlayInfo`、`getDownloadInfo`、`search` 和 `getActionForm`。没实现时，Harbor 收到「插件没有这个接口」。函数抛出的 `Error` 会把 `message` 显示给用户，所以用中文写失败原因。`getActionForm` 的失败不直接弹出这句，见「登记界面入口」。
+`handle` 用来实现 Harbor 会来调的函数，目前有 `getDetail`、`getPlayInfo`、`getDownloadInfo`、`search`、`getActionForm` 和 `getLyrics`。没实现时，Harbor 收到「插件没有这个接口」。函数抛出的 `Error` 会把 `message` 显示给用户，所以用中文写失败原因。`getActionForm` 的失败不直接弹出这句，见「登记界面入口」。`getLyrics` 的失败不显示给用户，见「音乐」。
 
 `call` 成功时得到返回值，失败时 reject 一个 `Error`。
 
@@ -768,11 +768,14 @@ harbor.setCalendar([
 
 | `kind` | 封面 | 点击后 |
 | --- | --- | --- |
-| `album`、`playlist` | 方形 | 打开详情。播放按钮从第一首开始播放整张 |
+| `album` | 方形 | 打开详情。播放按钮从第一首开始播放整张 |
+| `playlist` | 叠封面 | 打开详情。播放按钮从第一首开始播放整张 |
 | `artist` | 圆形 | 打开详情，没有播放按钮 |
-| `track` | 方形 | 直接播放 |
+| `track` | 有孔的圆 | 直接播放 |
 
-音乐卡片在海报视图里也显示 `subtitle`，适合写歌手名。`track` 卡片没有收藏和下载，还可以写 `artist`、`artistId`、`album`、`albumId`、`duration`，规则和下面的曲目相同。
+叠层和圆孔由 Harbor 画，插件仍只交一张 `poster`。
+
+音乐卡片在海报视图里也显示 `subtitle`，适合写歌手名。`track` 卡片可以本机收藏，没有下载，还可以写 `artist`、`artistId`、`album`、`albumId`、`duration`，规则和下面的曲目相同。本机歌曲收藏和歌单由 Harbor 保存，不写回插件服务器。
 
 在列表里点一首歌，这一页的歌曲都进入播放队列。在搜索结果、首页几行或播放历史里点一首歌，写了 `albumId` 时会调 `getDetail` 取整张专辑，取不到就只播这一首。
 
@@ -790,6 +793,9 @@ harbor.handle("getDetail", async ({ id }) => {
       poster: "https://img.example.com/artist.jpg",
       albums: [
         { id: "al-1", title: "专辑名", kind: "album", year: 2026, poster: "https://img.example.com/album.jpg" },
+      ],
+      tracks: [
+        { id: "tr-1", title: "第一首", artist: "歌手名", album: "专辑名", albumId: "al-1", duration: 215 },
       ],
     };
   }
@@ -809,7 +815,7 @@ harbor.handle("getDetail", async ({ id }) => {
 ```
 
 - `album` 和 `playlist` 读 `tracks`，不读 `episodeList`。最多 2000 首
-- `artist` 读 `albums`，格式和列表卡片一样，最多 500 张
+- `artist` 读 `albums`，格式和列表卡片一样，最多 500 张。也可以写 `tracks`，歌手页会列出这些歌；没写时 Harbor 再按专辑去取歌
 - `artist` 显示在标题下面，最长 120。写了 `artistId` 时可以点开歌手详情，点击后用这个 id 调 `getDetail`
 
 | 曲目字段 | 规则 |
@@ -839,6 +845,40 @@ harbor.handle("getPlayInfo", async ({ id }) => {
 - 用户可以打开随机、列表循环和单曲循环。Harbor 会在一首歌结束前约 60 秒提前调一次下一首的 `getPlayInfo`，规则见上面的连播说明
 - `getPlayInfo` 报错或地址打不开时，Harbor 显示你抛出的原因并跳到下一首。连续 3 首失败后停止
 - 要记播放次数，监听 `playback`，在 `phase` 是 `end` 并且 `finished` 是 `true` 时上报。单曲循环时每播一遍都会发一次
+
+### 歌词
+
+用户打开全屏播放页、正在播放这个插件的歌曲时，Harbor 调用 `getLyrics`，参数是 `{ id }`，和这首歌的 `getPlayInfo` 用同一个 id。换歌后再调一次。直播不调用。不需要另外的权限。没实现、调用失败、超时，或者返回空，播放页都当作没有歌词，也不把原因显示给用户。
+
+```js
+harbor.handle("getLyrics", async ({ id }) => {
+  return {
+    lines: [
+      {
+        text: "今晚月色真美",
+        start: 12.4,
+        translation: "The moon is beautiful tonight",
+        words: [
+          { text: "今晚", start: 12.4 },
+          { text: "月色", start: 13.1 },
+          { text: "真美", start: 13.8 },
+        ],
+      },
+    ],
+  };
+});
+```
+
+- `lines` 最多 500 行。超出的丢掉。不是数组时当作没有歌词
+- `text` 必填，去掉前后空白后最长 200。没有合法 `text` 的行丢掉
+- `start` 是秒，从 0 到 86400。不写、不是数字、或不在这个范围，这一行没有时间
+- 只要有一行没有时间，整份按没有时间的歌词处理：可以滚动查看，不高亮，也不用 `words`
+- 全部行都有时间时，按 `start` 从小到大排。时间相同的保持原来的先后
+- `translation` 可选，去掉前后空白后最长 200。空的当作没写。Harbor 不挑选翻译语言，由你决定每一行的 `translation`
+- `words` 可选。每一项要有 `text` 和 `start`。`text` 去掉前后空白后不能为空。`start` 规则和行相同。按 `start` 排序后，把各项 `text` 按顺序直接拼接，必须等于这一行的 `text`。单词之间需要的空格写在某一项的 `text` 里。拼不上时丢掉整行的 `words`，这一行仍按整行高亮
+- 没有歌词时返回 `{ lines: [] }`，不要抛错
+
+旧版 Harbor 不会调用 `getLyrics`，歌曲照常播放。
 
 ## 搜索
 
@@ -1195,6 +1235,12 @@ harbor.handle("getPlayInfo", async ({ id }) => {
   if (!id.startsWith("tr-")) throw new Error("没有播放地址");
   const song = await get("/songs/" + id.slice(3));
   return { type: "audio", url: song.url };
+});
+
+harbor.handle("getLyrics", async ({ id }) => {
+  if (!id.startsWith("tr-")) return { lines: [] };
+  const song = await get("/songs/" + id.slice(3));
+  return { lines: song.lyrics || [] };
 });
 
 harbor.on("filter", () => void load());
