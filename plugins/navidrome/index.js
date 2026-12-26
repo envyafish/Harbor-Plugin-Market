@@ -433,6 +433,21 @@ function publishSettings(notice) {
 
 // ---------- 接口 ----------
 
+
+async function artistSongs(albums) {
+  const songs = [];
+  for (let i = 0; i < albums.length && songs.length < 2000; i += 4) {
+    const pages = await Promise.all(
+      albums.slice(i, i + 4).map((album) => request("getAlbum", { id: album.id }).catch(() => null)),
+    );
+    for (const page of pages) {
+      if (!page) continue;
+      songs.push(...list(page.album && page.album.song));
+    }
+  }
+  return tracks(songs.slice(0, 2000), false);
+}
+
 harbor.handle("getDetail", async ({ id }) => {
   const kind = String(id).slice(0, 3);
   const raw = serverId(id);
@@ -441,12 +456,14 @@ harbor.handle("getDetail", async ({ id }) => {
       request("getArtist", { id: raw }),
       request("getArtistInfo2", { id: raw }).catch(() => ({})),
     ]);
+    const albums = list(artist.album);
     return {
       type: "artist",
       title: clip(artist.name, 120),
       overview: plainText((info.artistInfo2 || {}).biography).slice(0, 2000),
       poster: cover(artist),
-      albums: list(artist.album).map(albumCard),
+      albums: albums.map(albumCard),
+      tracks: await artistSongs(albums),
     };
   }
   if (kind === "pl-") {
@@ -482,6 +499,103 @@ harbor.handle("getPlayInfo", async ({ id }) => {
   if (!configured()) throw new Error(NEED_SETTINGS);
   if (!String(id).startsWith("tr-")) throw new Error("没有播放地址");
   return { type: "audio", url: serverUrl("stream", { id: serverId(id), format: "raw" }) };
+});
+
+// ---------- 歌词 ----------
+
+const LYRIC_LINES = 500;
+
+function isChinese(lang) {
+  const value = String(lang || "").trim().toLowerCase();
+  return ["zh", "zho", "chi", "cmn"].includes(value) || value.startsWith("zh-") || value.startsWith("zh_");
+}
+
+/** Milliseconds on the server become seconds here. Null means the line has no time. */
+function lyricStart(start, offset) {
+  if (typeof start !== "number" || !Number.isFinite(start)) return null;
+  const seconds = (start + (typeof offset === "number" ? offset : 0)) / 1000;
+  return seconds >= 0 && seconds <= 86400 ? seconds : null;
+}
+
+/** Word cues of one line. Left out unless they join back into the line text. */
+function lyricWords(cueLine, index, main, text) {
+  const cue = list(cueLine).find((row) => row && row.index === index);
+  if (!cue || !Array.isArray(cue.cue)) return undefined;
+  const words = cue.cue
+    .map((part) => ({ text: String(part.value == null ? "" : part.value), start: lyricStart(part.start, main.offset) }))
+    .filter((part) => part.text.trim());
+  if (!words.length || words.some((part) => part.start == null)) return undefined;
+  const joined = words
+    .map((part, order) => ({ ...part, order }))
+    .sort((a, b) => a.start - b.start || a.order - b.order)
+    .map((part) => part.text)
+    .join("");
+  return joined === text ? words.map((part) => ({ text: part.text, start: part.start })) : undefined;
+}
+
+function structuredLines(entries) {
+  const all = list(entries);
+  const main = all.find((entry) => entry && entry.kind === "main") || all[0];
+  if (!main) return [];
+  // Servers that leave out `kind` still send the translation after the original.
+  const others = all.filter(
+    (entry) => entry && entry !== main && (entry.kind === "translation" || entry.kind == null),
+  );
+  const translation = others.find((entry) => isChinese(entry.lang)) || others[0];
+  const mainTimed = main.synced !== false;
+  const translationTimed = Boolean(translation) && translation.synced !== false;
+  return list(main.line)
+    .map((line, index) => {
+      const text = clip(line.value, 200);
+      const start = mainTimed ? lyricStart(line.start, main.offset) : null;
+      const item = { text };
+      if (start != null) item.start = start;
+      if (translation && text) {
+        let hit;
+        if (start != null && translationTimed) {
+          hit = list(translation.line).find((row) => {
+            const other = lyricStart(row.start, translation.offset);
+            return other != null && Math.abs(other - start) <= 0.05;
+          });
+        } else if (start == null && !mainTimed && !translationTimed) {
+          hit = list(translation.line)[index];
+        }
+        const translated = hit ? clip(hit.value, 200) : "";
+        if (translated) item.translation = translated;
+      }
+      const words = start != null ? lyricWords(main.cueLine, index, main, text) : undefined;
+      if (words) item.words = words;
+      return item;
+    })
+    .filter((line) => line.text)
+    .slice(0, LYRIC_LINES);
+}
+
+harbor.handle("getLyrics", async ({ id }) => {
+  const songId = serverId(id);
+  try {
+    const body = await request("getLyricsBySongId", { id: songId, enhanced: true });
+    const lines = structuredLines(body.lyricsList && body.lyricsList.structuredLyrics);
+    if (lines.length) return { lines };
+  } catch {
+    // Older servers do not know this call. The plain lyrics below may still work.
+  }
+  try {
+    const { song } = await request("getSong", { id: songId });
+    const body = await request("getLyrics", {
+      artist: (song && song.artist) || "",
+      title: (song && song.title) || "",
+    });
+    const value = body.lyrics && body.lyrics.value;
+    const lines = String(value || "")
+      .split(/\r?\n/)
+      .map((text) => ({ text: clip(text, 200) }))
+      .filter((line) => line.text)
+      .slice(0, LYRIC_LINES);
+    return { lines };
+  } catch {
+    return { lines: [] };
+  }
 });
 
 harbor.handle("search", async ({ query }) => {
