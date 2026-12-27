@@ -1,7 +1,7 @@
 {
   "id": "netease",
   "name": "网易云音乐",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "entry": "index.js",
   "author": "envyafish",
   "description": "直连网易云音乐官方接口，支持扫码与 Cookie 登录、每日推荐、歌单、专辑、歌手、搜索与逐字歌词（需 Harbor 1.7.15+）",
@@ -17,5 +17,9 @@
     "ui.sidebar",
     "ui.page",
     "ui.settings"
+  ],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
   ]
 }
