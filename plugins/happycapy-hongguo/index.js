@@ -294,16 +294,9 @@ const CONFIG = {"id":"hongguo","title":"红果短剧","icon":"clapperboard","cat
     };
   }
 
+  // 原来的筛选项（首页、漫剧、短剧、榜单……）直接作为页面顶部的分组，每组不再带筛选项。
   function groups() {
-    const result = [];
-    for (let offset = 0; offset < filters.length; offset += 24) {
-      result.push({
-        id: "g" + offset,
-        label: offset ? "更多分类" : "分类",
-        filters: filters.slice(offset, offset + 24).map(({ id, label }) => ({ id, label })),
-      });
-    }
-    return result;
+    return filters.map(({ id, label }) => ({ id, label, filters: [] }));
   }
 
   function publish({ status, error, rows = [], base, pageSize = 0, pages, more = false, total }) {
@@ -319,7 +312,8 @@ const CONFIG = {"id":"hongguo","title":"红果短剧","icon":"clapperboard","cat
       : { pageSize: size, total: pagerTotal, hasMore: !!more };
     harbor.setLibrary({
       groups: groups(),
-      activeFilterId: state.filter,
+      activeGroupId: state.filter,
+      activeFilterId: "",
       items: rows.map((row) => card(row, base)),
       status, error,
       searchable: true, query: state.query, views: ["poster", "thumb", "list"],
@@ -567,10 +561,12 @@ const CONFIG = {"id":"hongguo","title":"红果短剧","icon":"clapperboard","cat
       return;
     }
     if (payload.reason === "sort") return;
-    const next = payload.id;
+    // 换分组时 groupId 是目标分组；旧版客户端点筛选项时 id 是筛选项。
+    const requested = typeof payload.groupId === "string" && payload.groupId ? payload.groupId : payload.id;
+    const next = filters.some((filter) => filter.id === requested) ? requested : payload.id;
     if (!filters.some((filter) => filter.id === next)) return;
     state.filter = next;
-    state.query = "";
+    state.query = typeof payload.query === "string" ? clean(payload.query, 100) : "";
     go(1);
   });
   harbor.on("search", ({ query }) => {
