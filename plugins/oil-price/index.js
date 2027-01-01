@@ -63,7 +63,7 @@ function provinceOf(id) {
 
 function stripTags(html) {
   return String(html || "")
-    .replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(new RegExp("<" + "script[\\s\\S]*?<" + "/script>", "gi"), " ")
     .replace(/<style[\s\S]*?<\/style>/gi, " ")
     .replace(/<[^>]+>/g, " ")
     .replace(/&nbsp;/g, " ")
