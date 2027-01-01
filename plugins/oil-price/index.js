@@ -159,12 +159,90 @@ function priceText(value) {
   return value ? value + " 元/升" : "暂无";
 }
 
+function wrapText(ctx, text, maxWidth) {
+  const chars = Array.from(String(text || ""));
+  const lines = [];
+  let line = "";
+  for (const ch of chars) {
+    const next = line + ch;
+    if (line && ctx.measureText(next).width > maxWidth) {
+      lines.push(line);
+      line = ch;
+    } else {
+      line = next;
+    }
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+function paintPoster(background, heading, caption, value, unit) {
+  try {
+    const canvas = document.createElement("canvas");
+    canvas.width = 600;
+    canvas.height = 900;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return "";
+    ctx.fillStyle = background;
+    ctx.fillRect(0, 0, 600, 900);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "700 92px sans-serif";
+    ctx.fillText(heading, 300, 250);
+    if (caption) {
+      ctx.font = "400 48px sans-serif";
+      ctx.fillStyle = "rgba(255,255,255,0.86)";
+      ctx.fillText(caption, 300, 350);
+    }
+    const body = String(value || "").trim();
+    if (body) {
+      ctx.fillStyle = "#ffffff";
+      let size = body.length > 8 ? 52 : 84;
+      ctx.font = "700 " + size + "px sans-serif";
+      let lines = wrapText(ctx, body, 500);
+      while (lines.length > 5 && size > 36) {
+        size -= 4;
+        ctx.font = "700 " + size + "px sans-serif";
+        lines = wrapText(ctx, body, 500);
+      }
+      const lineHeight = Math.round(size * 1.28);
+      const start = 560 - ((lines.length - 1) * lineHeight) / 2;
+      lines.slice(0, 6).forEach((line, index) => {
+        ctx.fillText(line, 300, start + index * lineHeight);
+      });
+    }
+    if (unit) {
+      ctx.font = "400 42px sans-serif";
+      ctx.fillStyle = "rgba(255,255,255,0.86)";
+      ctx.fillText(unit, 300, 760);
+    }
+    return canvas.toDataURL("image/png");
+  } catch (error) {
+    return "";
+  }
+}
+
+const POSTER_STYLE = {
+  p92: { background: "#c44e2a", heading: "92号", caption: "汽油" },
+  p95: { background: "#b03a30", heading: "95号", caption: "汽油" },
+  p98: { background: "#8c2a3e", heading: "98号", caption: "汽油" },
+  p0: { background: "#2e5c4e", heading: "0号", caption: "柴油" },
+  next: { background: "#2a4e80", heading: "下次", caption: "调价日期" },
+  forecast: { background: "#5c4080", heading: "预测", caption: "下次油价" },
+};
+
+function posterOf(key, value, unit) {
+  const style = POSTER_STYLE[key];
+  const painted = style ? paintPoster(style.background, style.heading, style.caption, value, unit) : "";
+  return painted || POSTERS[key];
+}
 function itemsOf(data) {
   const items = FUELS.map((fuel) => ({
     id: data.provinceId + "-" + fuel.key,
     title: fuel.title,
     subtitle: priceText(data.prices[fuel.key]),
-    poster: POSTERS[fuel.poster],
+    poster: posterOf(fuel.poster, data.prices[fuel.key] || "暂无", data.prices[fuel.key] ? "元/升" : ""),
     open: "plugin",
     playable: false,
     badge: data.province,
@@ -173,7 +251,7 @@ function itemsOf(data) {
     id: data.provinceId + "-next",
     title: "下次调价",
     subtitle: data.nextLabel || "暂未公布",
-    poster: POSTERS.next,
+    poster: posterOf("next", data.nextLabel || "暂未公布", ""),
     open: "plugin",
     playable: false,
     badge: data.province,
@@ -182,7 +260,7 @@ function itemsOf(data) {
     id: data.provinceId + "-forecast",
     title: "下次油价预测",
     subtitle: data.forecast || "暂无预测",
-    poster: POSTERS.forecast,
+    poster: posterOf("forecast", data.forecast || "暂无预测", ""),
     open: "plugin",
     playable: false,
     badge: data.province,
@@ -284,7 +362,7 @@ harbor.handle("getDetail", async ({ id }) => {
     return {
       title: province.label + "下次调价",
       overview: data.nextDate ? "下次油价调整时间：" + data.nextDate + "。" : "页面上暂时没有下次调价日期。",
-      poster: POSTERS.next,
+      poster: posterOf("next", data.nextLabel || "暂未公布", ""),
       playable: false,
       genres: [province.label, "调价日期"],
       url: source,
@@ -294,7 +372,7 @@ harbor.handle("getDetail", async ({ id }) => {
     return {
       title: province.label + "下次油价预测",
       overview: data.forecast ? data.forecast : "页面上暂时没有下次油价预测。",
-      poster: POSTERS.forecast,
+      poster: posterOf("forecast", data.forecast || "暂无预测", ""),
       playable: false,
       genres: [province.label, "油价预测"],
       releaseDate: data.nextDate || "",

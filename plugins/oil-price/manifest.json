@@ -1,7 +1,7 @@
 {
   "id": "oil-price",
   "name": "今日油价",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "entry": "index.js",
   "author": "envyafish",
   "description": "查看各地今日油价、下一次调价日期和下次油价预测。默认显示浙江，可以在页面上切换省份。",
